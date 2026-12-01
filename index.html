@@ -40,14 +40,14 @@
 
         <!-- Skrin 2: Paparan Soalan -->
         <div id="skrin-ujian" class="hidden">
-            <div class="flex justify-between items-center bg-blue-900 text-white px-5 py-3 rounded-xl mb-6 sticky top-2 shadow">
+            <div class="flex justify-between items-center bg-blue-900 text-white px-5 py-3 rounded-xl mb-6 sticky top-2 shadow z-10">
                 <span id="papar-nama" class="text-sm font-medium truncate"></span>
                 <span id="pemasa" class="font-mono font-bold text-lg bg-blue-800 px-3 py-1 rounded">45:00</span>
             </div>
 
             <form id="borang-soalan" class="space-y-4"></form>
 
-            <button onclick="hantarJawapan()" id="btn-hantar"
+            <button onclick="hantarJawapan(false)" id="btn-hantar"
                 class="w-full mt-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow transition">
                 Hantar Jawapan
             </button>
@@ -109,6 +109,19 @@
             return salinan;
         }
 
+        // Hilangkan tanda merah sebaik sahaja calon menanda jawapan
+        function bersihRalat(soalanId) {
+            const kad = document.getElementById(`kad_soalan_${soalanId}`);
+            const ralat = document.getElementById(`ralat_soalan_${soalanId}`);
+            if (kad) {
+                kad.classList.remove('border-red-500', 'ring-2', 'ring-red-200', 'bg-red-50');
+                kad.classList.add('border-slate-200', 'bg-white');
+            }
+            if (ralat) {
+                ralat.classList.add('hidden');
+            }
+        }
+
         // 2. Mula Ujian & Acak Soalan
         async function mulaUjian() {
             const nama = document.getElementById('input-nama').value.trim().toUpperCase();
@@ -134,12 +147,15 @@
 
             const borang = document.getElementById('borang-soalan');
             borang.innerHTML = senaraiSoalan.map((s, index) => `
-                <div class="bg-white rounded-xl shadow-sm p-5 border border-slate-200">
+                <div id="kad_soalan_${s.id}" class="bg-white rounded-xl shadow-sm p-5 border border-slate-200 transition-all">
                     <p class="font-semibold mb-3">${index + 1}. ${s.teks_soalan}</p>
+                    <p id="ralat_soalan_${s.id}" class="hidden text-xs font-semibold text-red-700 bg-red-100 border border-red-300 px-3 py-2 rounded-lg mb-3">
+                        ⚠️ Soalan ini belum dijawab. Sila pilih satu jawapan sebelum menghantar.
+                    </p>
                     <div class="space-y-2 text-sm">
                         ${['A', 'B', 'C', 'D'].map(huruf => `
-                            <label class="flex items-start gap-3 p-2.5 rounded-lg border border-slate-100 hover:bg-blue-50 cursor-pointer">
-                                <input type="radio" name="soalan_${s.id}" value="${huruf}" class="mt-1 accent-blue-700">
+                            <label class="flex items-start gap-3 p-2.5 rounded-lg border border-slate-100 bg-white hover:bg-blue-50 cursor-pointer">
+                                <input type="radio" name="soalan_${s.id}" value="${huruf}" onchange="bersihRalat('${s.id}')" class="mt-1 accent-blue-700">
                                 <span><strong>${huruf}.</strong> ${s['pilihan_' + huruf.toLowerCase()]}</span>
                             </label>
                         `).join('')}
@@ -164,14 +180,43 @@
                 if (baki <= 0) {
                     clearInterval(selangMasa);
                     alert('Masa tamat! Jawapan akan dihantar secara automatik.');
-                    hantarJawapan();
+                    hantarJawapan(true); // Paksa hantar apabila masa tamat
                 }
                 baki--;
             }, 1000);
         }
 
-        // 3. Semak Automatik & Simpan ke Supabase
-        async function hantarJawapan() {
+        // 3. Semak Soalan Kosong, Kira Markah & Simpan ke Supabase
+        async function hantarJawapan(paksaHantar = false) {
+            if (!paksaHantar) {
+                let kadPertamaKosong = null;
+
+                senaraiSoalan.forEach(s => {
+                    const dipilih = document.querySelector(`input[name="soalan_${s.id}"]:checked`);
+                    const kad = document.getElementById(`kad_soalan_${s.id}`);
+                    const ralat = document.getElementById(`ralat_soalan_${s.id}`);
+
+                    if (!dipilih) {
+                        kad.classList.remove('border-slate-200', 'bg-white');
+                        kad.classList.add('border-red-500', 'ring-2', 'ring-red-200', 'bg-red-50');
+                        ralat.classList.remove('hidden');
+
+                        // Simpan rujukan soalan paling atas yang belum dijawab
+                        if (!kadPertamaKosong) {
+                            kadPertamaKosong = kad;
+                        }
+                    } else {
+                        bersihRalat(s.id);
+                    }
+                });
+
+                // Tatal terus ke soalan paling atas yang belum dijawab & batalkan penghantaran
+                if (kadPertamaKosong) {
+                    kadPertamaKosong.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    return;
+                }
+            }
+
             clearInterval(selangMasa);
             const btn = document.getElementById('btn-hantar');
             btn.disabled = true;
@@ -208,6 +253,7 @@
             if (errRekod) {
                 alert('Ralat menyimpan rekod: ' + errRekod.message);
                 btn.disabled = false;
+                btn.innerText = 'Hantar Jawapan';
                 return;
             }
 
