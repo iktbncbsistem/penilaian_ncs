@@ -5,11 +5,7 @@
     <title>Cetak Kertas Penilaian Rasmi JPK</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
-        /* Gaya asas paparan & cetakan A4 */
-        @page {
-            size: A4 portrait;
-            margin: 15mm 18mm;
-        }
+        @page { size: A4 portrait; margin: 15mm 18mm; }
         body {
             font-family: Arial, Helvetica, sans-serif;
             font-size: 11pt;
@@ -48,12 +44,7 @@
             box-sizing: border-box;
             box-shadow: 0 4px 12px rgba(0,0,0,0.15);
         }
-        .page-break {
-            page-break-before: always;
-            break-before: page;
-        }
-
-        /* Muka Depan JPK */
+        .page-break { page-break-before: always; break-before: page; }
         .header-jpk {
             text-align: center;
             font-weight: bold;
@@ -78,56 +69,20 @@
             font-size: 12pt;
             background-color: #f1f5f9;
         }
-        .label-sel {
-            width: 35%;
-            font-weight: bold;
-            font-size: 10pt;
-        }
+        .label-sel { width: 35%; font-weight: bold; font-size: 10pt; }
         .arahan-calon {
             border: 1.5px solid #000;
             padding: 12px 15px;
             margin-bottom: 20px;
             font-size: 10.5pt;
         }
-        .arahan-calon ol {
-            margin: 8px 0 0 0;
-            padding-left: 20px;
-            line-height: 1.6;
-        }
-        .footer-muka-depan {
-            text-align: center;
-            font-weight: bold;
-            font-size: 10pt;
-            margin-top: 30px;
-        }
-
-        /* Bahagian Soalan */
-        .arahan-soalan {
-            font-weight: bold;
-            text-decoration: underline;
-            margin-bottom: 15px;
-        }
-        .item-soalan {
-            margin-bottom: 16px;
-            page-break-inside: avoid;
-            break-inside: avoid;
-        }
-        .teks-soalan {
-            display: flex;
-            gap: 8px;
-            margin-bottom: 6px;
-        }
-        .pilihan-list {
-            list-style: none;
-            padding-left: 24px;
-            margin: 0;
-        }
-        .pilihan-list li {
-            margin-bottom: 4px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
+        .arahan-calon ol { margin: 8px 0 0 0; padding-left: 20px; line-height: 1.6; }
+        .footer-muka-depan { text-align: center; font-weight: bold; font-size: 10pt; margin-top: 30px; }
+        .arahan-soalan { font-weight: bold; text-decoration: underline; margin-bottom: 15px; }
+        .item-soalan { margin-bottom: 16px; page-break-inside: avoid; break-inside: avoid; }
+        .teks-soalan { display: flex; gap: 8px; margin-bottom: 6px; }
+        .pilihan-list { list-style: none; padding-left: 24px; margin: 0; }
+        .pilihan-list li { margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
         .huruf {
             display: inline-flex;
             align-items: center;
@@ -136,36 +91,18 @@
             height: 20px;
             font-weight: bold;
         }
-        /* Bulatan biru simulasi pen biru calon */
-        .bulatan-biru {
-            border: 2px solid #1d4ed8;
-            border-radius: 50%;
-            color: #1d4ed8;
-        }
-        /* Tanda semakan merah PP */
-        .tanda-betul {
-            color: #dc2626;
-            font-weight: bold;
-            font-size: 14pt;
-            margin-left: 8px;
-        }
-        .tanda-salah {
-            color: #dc2626;
-            font-weight: bold;
-            font-size: 13pt;
-            margin-left: 8px;
-        }
-        .markah-kanan {
-            text-align: right;
+        .bulatan-biru { border: 2px solid #1d4ed8; border-radius: 50%; color: #1d4ed8; }
+        .tanda-betul { color: #dc2626; font-weight: bold; font-size: 14pt; margin-left: 8px; }
+        .tanda-salah { color: #dc2626; font-weight: bold; font-size: 13pt; margin-left: 8px; }
+        .markah-kanan { text-align: right; font-size: 9.5pt; margin-top: 2px; }
+        .potong { text-decoration: line-through; color: #64748b; }
+        .cop-rasmi {
+            color: #1e40af;
             font-size: 9.5pt;
-            margin-top: 2px;
+            line-height: 1.3;
+            margin-top: 4px;
         }
-
-        /* Potong pilihan keputusan yang tidak berkenaan */
-        .potong {
-            text-decoration: line-through;
-            color: #64748b;
-        }
+        .imej-tt { max-height: 45px; display: block; margin-bottom: 4px; }
 
         @media print {
             body { background: #fff; padding: 0; }
@@ -186,18 +123,14 @@
     </div>
 
     <script>
-           
-        // --- KONFIGURASI SUPABASE ---
         const SUPABASE_URL = 'https://aigndndoujdcngtwsusg.supabase.co';
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFpZ25kbmRvdWpkY25ndHdzdXNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMDQzNDQsImV4cCI6MjExMTY4MDM0NH0.3MOuRJtgepgDS8WeQid1PD5QpX0ETZobP-sPWexvlGo';
         const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-       
-
         function formatTarikh(tarikhISO) {
-            if (!tarikhISO) return '-';
+            if (!tarikhISO) return '';
             const d = new Date(tarikhISO);
-            return d.toLocaleDateString('ms-MY', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+            return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
         }
 
         async function muatRekod() {
@@ -209,10 +142,15 @@
                 return;
             }
 
-            // 1. Tarik rekod calon & maklumat kertas penilaian
+            // Tarik rekod calon, maklumat kertas, serta profil PP & PPD
             const { data: rekod, error: errRekod } = await db
                 .from('rekod_calon')
-                .select(`*, kertas_penilaian (*)`)
+                .select(`
+                    *,
+                    kertas_penilaian (*),
+                    pp:pegawai!rekod_calon_pp_id_fkey (*),
+                    ppd:pegawai!rekod_calon_ppd_id_fkey (*)
+                `)
                 .eq('id', rekodId)
                 .single();
 
@@ -221,7 +159,6 @@
                 return;
             }
 
-            // 2. Tarik jawapan calon & susun semula mengikut no_soalan asal (1, 2, 3...)
             const { data: jawapan, error: errJawapan } = await db
                 .from('jawapan_calon')
                 .select(`*, soalan (*)`)
@@ -232,13 +169,11 @@
                 return;
             }
 
-            // Susun semula secara menaik mengikut no_soalan asal
             jawapan.sort((a, b) => a.soalan.no_soalan - b.soalan.no_soalan);
 
             const k = rekod.kertas_penilaian;
             const statusLulus = rekod.keputusan === 'LULUS';
 
-            // Jana HTML Soalan
             const htmlSoalan = jawapan.map(item => {
                 const s = item.soalan;
                 const pilihanDipilih = item.jawapan_dipilih;
@@ -269,9 +204,26 @@
                 `;
             }).join('');
 
-            // Paparkan keseluruhan dokumen A4
+            // Jana ruang cop & tandatangan PP / PPD jika sudah disahkan
+            const htmlPP = rekod.pp ? `
+                ${rekod.pp.url_tandatangan ? `<img src="${rekod.pp.url_tandatangan}" class="imej-tt" alt="Tandatangan PP">` : ''}
+                <div class="cop-rasmi">
+                    <strong>${rekod.pp.nama_penuh}</strong><br>
+                    PEGAWAI PENILAI (PP)<br>
+                    ${k.nama_pusat}
+                </div>
+            ` : '';
+
+            const htmlPPD = rekod.ppd ? `
+                ${rekod.ppd.url_tandatangan ? `<img src="${rekod.ppd.url_tandatangan}" class="imej-tt" alt="Tandatangan PPD">` : ''}
+                <div class="cop-rasmi">
+                    <strong>${rekod.ppd.nama_penuh}</strong><br>
+                    PEGAWAI PENGESAH DALAMAN (PPD)<br>
+                    ${k.nama_pusat}
+                </div>
+            ` : '';
+
             document.getElementById('kandungan-cetak').innerHTML = `
-                <!-- MUKA SURAT 1: MUKA DEPAN RASMI JPK -->
                 <div class="header-jpk">
                     JABATAN PEMBANGUNAN KEMAHIRAN<br>
                     KEMENTERIAN SUMBER MANUSIA<br>
@@ -335,12 +287,10 @@
                     KERTAS PENILAIAN INI DIJANA SECARA DIGITAL MENGIKUT FORMAT RASMI JPK.
                 </div>
 
-                <!-- MUKA SURAT 2+: SOALAN OBJEKTIF -->
                 <div class="page-break"></div>
                 <div class="arahan-soalan">Arahan: Sila bulatkan jawapan anda menggunakan pen berwarna biru.</div>
                 ${htmlSoalan}
 
-                <!-- MUKA SURAT AKHIR: PENGESAHAN PP & PPD -->
                 <div class="page-break"></div>
                 <table class="borang-jpk" style="margin-top:20px;">
                     <tr>
@@ -357,20 +307,20 @@
                         </td>
                     </tr>
                     <tr>
-                        <td class="label-sel" style="height:80px;">NAMA DAN TANDATANGAN<br>PEGAWAI PENILAI (PP) / PENGAJAR (P)</td>
-                        <td>${rekod.status === 'DISAHKAN_PP' || rekod.status === 'DISAHKAN_PPD' ? '<em>(Disahkan Secara Digital)</em>' : ''}</td>
+                        <td class="label-sel" style="height:85px;">NAMA DAN TANDATANGAN<br>PEGAWAI PENILAI (PP) / PENGAJAR (P)</td>
+                        <td>${htmlPP}</td>
                     </tr>
                     <tr>
                         <td class="label-sel">TARIKH</td>
-                        <td>${formatTarikh(rekod.tarikh_sahkan_pp || rekod.tarikh_ujian)}</td>
+                        <td>${formatTarikh(rekod.tarikh_sahkan_pp)}</td>
                     </tr>
                     <tr>
                         <td class="label-sel">*ULASAN PP/P</td>
                         <td>${rekod.ulasan_pp || 'ULANG NILAI / PEMBETULAN'}</td>
                     </tr>
                     <tr>
-                        <td class="label-sel" style="height:80px;">NAMA DAN TANDATANGAN<br>PEGAWAI PENGESAH DALAMAN (PPD)</td>
-                        <td>${rekod.status === 'DISAHKAN_PPD' ? '<em>(Disahkan Secara Digital)</em>' : ''}</td>
+                        <td class="label-sel" style="height:85px;">NAMA DAN TANDATANGAN<br>PEGAWAI PENGESAH DALAMAN (PPD)</td>
+                        <td>${htmlPPD}</td>
                     </tr>
                     <tr>
                         <td class="label-sel">TARIKH</td>
@@ -384,10 +334,3 @@
     </script>
 </body>
 </html>
-
-
-
-
-
-     
-        
