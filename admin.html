@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard PP & PPD - Penilaian TVET</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+
+    <!-- Skrin Log Masuk Pegawai -->
+    <div id="skrin-login" class="max-w-md mx-auto pt-20 px-4">
+        <div class="bg-white rounded-xl shadow-md p-6 border-t-4 border-blue-800">
+            <p class="text-xs font-bold text-blue-700 uppercase">Portal Pegawai JPK</p>
+            <h1 class="text-xl font-bold mt-1 mb-5">Log Masuk PP / PPD</h1>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1">E-mel Pegawai</label>
+                    <input type="email" id="login-emel" placeholder="pp@iktbn.gov.my" 
+                        class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Kata Laluan</label>
+                    <input type="password" id="login-pass" placeholder="••••••••" 
+                        class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                </div>
+                <button onclick="logMasuk()" id="btn-login"
+                    class="w-full bg-blue-800 hover:bg-blue-900 text-white font-semibold py-2.5 rounded-lg transition">
+                    Log Masuk
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Skrin Dashboard Utama -->
+    <div id="skrin-dashboard" class="hidden max-w-6xl mx-auto py-8 px-4">
+        <!-- Bar Atas -->
+        <div class="bg-white rounded-xl shadow-sm p-5 mb-6 flex flex-wrap justify-between items-center gap-4 border-l-4 border-blue-800">
+            <div>
+                <span id="lencana-jawatan" class="text-xs font-bold bg-blue-100 text-blue-800 px-2.5 py-1 rounded uppercase"></span>
+                <h1 id="nama-pegawai" class="text-lg font-bold mt-1"></h1>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="muatSenaraiCalon()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium px-4 py-2 rounded-lg">
+                    ↻ Muat Semula
+                </button>
+                <button onclick="logKeluar()" class="bg-red-50 hover:bg-red-100 text-red-700 text-sm font-semibold px-4 py-2 rounded-lg">
+                    Log Keluar
+                </button>
+            </div>
+        </div>
+
+        <!-- Ringkasan Statistik -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div class="bg-white p-4 rounded-xl shadow-sm">
+                <p class="text-xs text-slate-500">Jumlah Calon</p>
+                <p id="stat-jumlah" class="text-2xl font-bold">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm">
+                <p class="text-xs text-slate-500">Lulus / Gagal</p>
+                <p id="stat-lulus" class="text-2xl font-bold text-emerald-600">0 / 0</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm">
+                <p class="text-xs text-slate-500">Menunggu PP</p>
+                <p id="stat-pp" class="text-2xl font-bold text-amber-600">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm">
+                <p class="text-xs text-slate-500">Selesai Disahkan PPD</p>
+                <p id="stat-ppd" class="text-2xl font-bold text-blue-700">0</p>
+            </div>
+        </div>
+
+        <!-- Jadual Rekod Calon -->
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b flex justify-between items-center">
+                <h2 class="font-bold">Senarai Rekod Penilaian Calon</h2>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-slate-50 text-slate-600 uppercase text-xs border-b">
+                        <tr>
+                            <th class="px-4 py-3">Tarikh</th>
+                            <th class="px-4 py-3">Nama Calon & No. KP</th>
+                            <th class="px-4 py-3">Markah</th>
+                            <th class="px-4 py-3">Status Pengesahan</th>
+                            <th class="px-4 py-3">Ulasan PP</th>
+                            <th class="px-4 py-3 text-right">Tindakan</th>
+                        </tr>
+                    </thead>
+                    <tbody id="jadual-calon" class="divide-y"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://aigndndoujdcngtwsusg.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFpZ25kbmRvdWpkY25ndHdzdXNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMDQzNDQsImV4cCI6MjExMTY4MDM0NH0.3MOuRJtgepgDS8WeQid1PD5QpX0ETZobP-sPWexvlGo';
+        const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let profilPegawai = null;
+
+        // Semak sesi semasa halaman dibuka
+        async function semakSesi() {
+            const { data: { session } } = await db.auth.getSession();
+            if (session) {
+                await muatProfilPegawai(session.user.email);
+            }
+        }
+
+        async function logMasuk() {
+            const email = document.getElementById('login-emel').value.trim();
+            const password = document.getElementById('login-pass').value;
+            const btn = document.getElementById('btn-login');
+            btn.disabled = true;
+            btn.innerText = 'Sedang mengesahkan...';
+
+            const { data, error } = await db.auth.signInWithPassword({ email, password });
+            btn.disabled = false;
+            btn.innerText = 'Log Masuk';
+
+            if (error) {
+                alert('Gagal log masuk: ' + error.message);
+                return;
+            }
+            await muatProfilPegawai(data.user.email);
+        }
+
+        async function logKeluar() {
+            await db.auth.signOut();
+            location.reload();
+        }
+
+        async function muatProfilPegawai(emel) {
+            const { data, error } = await db
+                .from('pegawai')
+                .select('*')
+                .eq('emel', emel)
+                .single();
+
+            if (error || !data) {
+                alert('E-mel ini tiada dalam rekod jadual Pegawai (PP/PPD).');
+                await db.auth.signOut();
+                return;
+            }
+
+            profilPegawai = data;
+            document.getElementById('lencana-jawatan').innerText = `PERANAN: ${data.jawatan}`;
+            document.getElementById('nama-pegawai').innerText = data.nama_penuh;
+            document.getElementById('skrin-login').classList.add('hidden');
+            document.getElementById('skrin-dashboard').classList.remove('hidden');
+
+            muatSenaraiCalon();
+        }
+
+        async function muatSenaraiCalon() {
+            const { data, error } = await db
+                .from('rekod_calon')
+                .select('*')
+                .order('tarikh_ujian', { ascending: false });
+
+            if (error) {
+                alert('Ralat memuatkan senarai calon.');
+                return;
+            }
+
+            // Kira statistik
+            const lulus = data.filter(r => r.keputusan === 'LULUS').length;
+            const gagal = data.length - lulus;
+            const tungguPP = data.filter(r => r.status === 'SELESAI').length;
+            const siapPPD = data.filter(r => r.status === 'DISAHKAN_PPD').length;
+
+            document.getElementById('stat-jumlah').innerText = data.length;
+            document.getElementById('stat-lulus').innerText = `${lulus} /${gagal}`;
+            document.getElementById('stat-pp').innerText = tungguPP;
+            document.getElementById('stat-ppd').innerText = siapPPD;
+
+            const tbody = document.getElementById('jadual-calon');
+            if (!data.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Tiada rekod ujian calon lagi.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = data.map(r => {
+                const tarikh = new Date(r.tarikh_ujian).toLocaleDateString('ms-MY', { day: '2-digit', month: 'short', year: 'numeric' });
+                const warnaKeputusan = r.keputusan === 'LULUS' ? 'text-emerald-700 bg-emerald-50' : 'text-red-700 bg-red-50';
+                
+                let badgeStatus = `<span class="px-2 py-1 rounded text-xs font-semibold bg-amber-100 text-amber-800">Menunggu PP</span>`;
+                if (r.status === 'DISAHKAN_PP') badgeStatus = `<span class="px-2 py-1 rounded text-xs font-semibold bg-blue-100 text-blue-800">Menunggu PPD</span>`;
+                if (r.status === 'DISAHKAN_PPD') badgeStatus = `<span class="px-2 py-1 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">✓ Lengkap PP & PPD</span>`;
+
+                // Kawal butang mengikut jawatan
+                let butangSahkan = '';
+                if ((profilPegawai.jawatan === 'PP' || profilPegawai.jawatan === 'ADMIN') && r.status === 'SELESAI') {
+                    butangSahkan = `<button onclick="sahkanPP('${r.id}')" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Sahkan (PP)</button>`;
+                }
+                if ((profilPegawai.jawatan === 'PPD' || profilPegawai.jawatan === 'ADMIN') && r.status === 'DISAHKAN_PP') {
+                    butangSahkan = `<button onclick="sahkanPPD('${r.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Sahkan (PPD)</button>`;
+                }
+
+                const inputUlasan = (profilPegawai.jawatan === 'PP' && r.status === 'SELESAI')
+                    ? `<input type="text" id="ulasan_${r.id}" value="${r.ulasan_pp || (r.keputusan === 'LULUS' ? 'TERAMPIL' : 'ULANG NILAI')}" class="border rounded px-2 py-1 text-xs w-40 uppercase">`
+                    : `<span class="text-xs text-slate-600">${r.ulasan_pp || '-'}</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-500">${tarikh}</td>
+                        <td class="px-4 py-3">
+                            <div class="font-bold">${r.nama_calon}</div>
+                            <div class="text-xs text-slate-500">${r.no_kp}</div>
+                        </td>
+                        <td class="px-4 py-3">
+                            <span class="font-bold">${r.markah_betul}/${r.jumlah_markah} (${r.peratus}%)</span>
+                            <span class="ml-1 px-2 py-0.5 rounded text-xs font-bold ${warnaKeputusan}">${r.keputusan}</span>
+                        </td>
+                        <td class="px-4 py-3">${badgeStatus}</td>
+                        <td class="px-4 py-3">${inputUlasan}</td>
+                        <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                            ${butangSahkan}
+                            <a href="cetak.html?id=${r.id}" target="_blank" class="inline-block bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+                                Cetak PDF
+                            </a>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function sahkanPP(rekodId) {
+            const ulasan = document.getElementById(`ulasan_${rekodId}`)?.value.trim().toUpperCase() || '';
+            const { error } = await db
+                .from('rekod_calon')
+                .update({
+                    pp_id: profilPegawai.id,
+                    ulasan_pp: ulasan,
+                    tarikh_sahkan_pp: new Date().toISOString(),
+                    status: 'DISAHKAN_PP'
+                })
+                .eq('id', rekodId);
+
+            if (error) {
+                alert('Gagal mengesahkan: ' + error.message);
+                return;
+            }
+            muatSenaraiCalon();
+        }
+
+        async function sahkanPPD(rekodId) {
+            const { error } = await db
+                .from('rekod_calon')
+                .update({
+                    ppd_id: profilPegawai.id,
+                    tarikh_sahkan_ppd: new Date().toISOString(),
+                    status: 'DISAHKAN_PPD'
+                })
+                .eq('id', rekodId);
+
+            if (error) {
+                alert('Gagal mengesahkan: ' + error.message);
+                return;
+            }
+            muatSenaraiCalon();
+        }
+
+        semakSesi();
+    </script>
+</body>
+</html>
