@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Penilaian Pengetahuan TVET</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+
+    <div class="max-w-3xl mx-auto py-8 px-4">
+        <!-- Header Kertas -->
+        <div class="bg-white rounded-xl shadow-sm p-6 mb-6 border-t-4 border-blue-700">
+            <p class="text-xs font-bold text-blue-700 uppercase tracking-wider">Jabatan Pembangunan Kemahiran</p>
+            <h1 id="nama-pusat" class="text-lg font-bold mt-1">Memuatkan maklumat pusat...</h1>
+            <p id="info-unit" class="text-sm text-slate-600 mt-1"></p>
+        </div>
+
+        <!-- Skrin 1: Daftar Calon -->
+        <div id="skrin-daftar" class="bg-white rounded-xl shadow-sm p-6">
+            <h2 class="text-lg font-semibold mb-4">Maklumat Calon</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Nama Penuh (Huruf Besar)</label>
+                    <input type="text" id="input-nama" placeholder="CONTOH: MUHAMMAD ALI BIN ABU" 
+                        class="w-full border rounded-lg px-3 py-2 uppercase focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">No. Kad Pengenalan</label>
+                    <input type="text" id="input-kp" placeholder="CONTOH: 050318-10-1353" 
+                        class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <button onclick="mulaUjian()" 
+                    class="w-full bg-blue-700 hover:bg-blue-800 text-white font-semibold py-2.5 rounded-lg transition">
+                    Mula Penilaian (Soalan Akan Diacak)
+                </button>
+            </div>
+        </div>
+
+        <!-- Skrin 2: Paparan Soalan -->
+        <div id="skrin-ujian" class="hidden">
+            <div class="flex justify-between items-center bg-blue-900 text-white px-5 py-3 rounded-xl mb-6 sticky top-2 shadow">
+                <span id="papar-nama" class="text-sm font-medium truncate"></span>
+                <span id="pemasa" class="font-mono font-bold text-lg bg-blue-800 px-3 py-1 rounded">45:00</span>
+            </div>
+
+            <form id="borang-soalan" class="space-y-4"></form>
+
+            <button onclick="hantarJawapan()" id="btn-hantar"
+                class="w-full mt-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow transition">
+                Hantar Jawapan
+            </button>
+        </div>
+
+        <!-- Skrin 3: Selesai -->
+        <div id="skrin-selesai" class="hidden bg-white rounded-xl shadow-sm p-8 text-center">
+            <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl font-bold">✓</div>
+            <h2 class="text-2xl font-bold mb-2">Penilaian Selesai!</h2>
+            <p class="text-slate-600 mb-6">Jawapan anda telah direkodkan dan disusun semula mengikut format rasmi JPK.</p>
+            <div class="bg-slate-50 rounded-lg p-4 mb-6 inline-block text-left min-w-[250px]">
+                <p class="text-sm text-slate-500">Markah Diperoleh:</p>
+                <p id="papar-markah" class="text-2xl font-bold text-blue-700"></p>
+                <p id="papar-keputusan" class="text-sm font-bold mt-1"></p>
+            </div>
+            <div>
+                <a id="pautan-cetak" href="#" class="inline-block bg-blue-700 hover:bg-blue-800 text-white font-semibold px-6 py-2.5 rounded-lg">
+                    Lihat & Cetak Kertas Rasmi A4
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- KONFIGURASI SUPABASE ---
+        const SUPABASE_URL = 'MASUKKAN_URL_SUPABASE_ANDA';
+        const SUPABASE_KEY = 'MASUKKAN_ANON_KEY_ANDA';
+        const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let kertasAktif = null;
+        let senaraiSoalan = [];
+        let selangMasa = null;
+
+        // 1. Muatkan kertas penilaian aktif semasa halaman dibuka
+        async function muatKertas() {
+            const { data, error } = await db
+                .from('kertas_penilaian')
+                .select('*')
+                .eq('aktif', true)
+                .limit(1)
+                .single();
+
+            if (error || !data) {
+                document.getElementById('nama-pusat').innerText = 'Ralat: Tiada kertas penilaian aktif ditemui.';
+                return;
+            }
+            kertasAktif = data;
+            document.getElementById('nama-pusat').innerText = `${data.kod_pusat} - ${data.nama_pusat}`;
+            document.getElementById('info-unit').innerText = `${data.kod_unit} | ${data.nama_unit} (${data.masa_minit} Minit)`;
+        }
+
+        // Fungsi acak susunan (Fisher-Yates Shuffle)
+        function acakArray(array) {
+            const salinan = [...array];
+            for (let i = salinan.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [salinan[i], salinan[j]] = [salinan[j], salinan[i]];
+            }
+            return salinan;
+        }
+
+        // 2. Mula Ujian & Acak Soalan
+        async function mulaUjian() {
+            const nama = document.getElementById('input-nama').value.trim().toUpperCase();
+            const kp = document.getElementById('input-kp').value.trim();
+
+            if (!nama || !kp) {
+                alert('Sila masukkan Nama Penuh dan No. Kad Pengenalan.');
+                return;
+            }
+
+            const { data, error } = await db
+                .from('soalan')
+                .select('*')
+                .eq('kertas_id', kertasAktif.id);
+
+            if (error || !data.length) {
+                alert('Gagal memuatkan soalan.');
+                return;
+            }
+
+            // Acak kedudukan soalan untuk elak meniru
+            senaraiSoalan = acakArray(data);
+
+            const borang = document.getElementById('borang-soalan');
+            borang.innerHTML = senaraiSoalan.map((s, index) => `
+                <div class="bg-white rounded-xl shadow-sm p-5 border border-slate-200">
+                    <p class="font-semibold mb-3">${index + 1}. ${s.teks_soalan}</p>
+                    <div class="space-y-2 text-sm">
+                        ${['A', 'B', 'C', 'D'].map(huruf => `
+                            <label class="flex items-start gap-3 p-2.5 rounded-lg border border-slate-100 hover:bg-blue-50 cursor-pointer">
+                                <input type="radio" name="soalan_${s.id}" value="${huruf}" class="mt-1 accent-blue-700">
+                                <span><strong>${huruf}.</strong> ${s['pilihan_' + huruf.toLowerCase()]}</span>
+                            </label>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('papar-nama').innerText = `${nama} (${kp})`;
+            document.getElementById('skrin-daftar').classList.add('hidden');
+            document.getElementById('skrin-ujian').classList.remove('hidden');
+
+            mulaPemasa(kertasAktif.masa_minit * 60);
+        }
+
+        function mulaPemasa(saat) {
+            let baki = saat;
+            selangMasa = setInterval(() => {
+                const minit = Math.floor(baki / 60);
+                const s = baki % 60;
+                document.getElementById('pemasa').innerText = 
+                    `${String(minit).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+                if (baki <= 0) {
+                    clearInterval(selangMasa);
+                    alert('Masa tamat! Jawapan akan dihantar secara automatik.');
+                    hantarJawapan();
+                }
+                baki--;
+            }, 1000);
+        }
+
+        // 3. Semak Automatik & Simpan ke Supabase
+        async function hantarJawapan() {
+            clearInterval(selangMasa);
+            const btn = document.getElementById('btn-hantar');
+            btn.disabled = true;
+            btn.innerText = 'Sedang menyimpan...';
+
+            let betul = 0;
+            const senaraiJawapan = senaraiSoalan.map(s => {
+                const dipilih = document.querySelector(`input[name="soalan_${s.id}"]:checked`)?.value || null;
+                const adalahBetul = dipilih === s.jawapan_betul;
+                if (adalahBetul) betul++;
+                return { soalan_id: s.id, jawapan_dipilih: dipilih, adalah_betul: adalahBetul };
+            });
+
+            const jumlah = senaraiSoalan.length;
+            const peratus = ((betul / jumlah) * 100).toFixed(2);
+            const keputusan = parseFloat(peratus) >= kertasAktif.markah_lulus_peratus ? 'LULUS' : 'GAGAL';
+
+            // Simpan rekod calon
+            const { data: rekod, error: errRekod } = await db
+                .from('rekod_calon')
+                .insert([{
+                    kertas_id: kertasAktif.id,
+                    nama_calon: document.getElementById('input-nama').value.trim().toUpperCase(),
+                    no_kp: document.getElementById('input-kp').value.trim(),
+                    markah_betul: betul,
+                    jumlah_markah: jumlah,
+                    peratus: peratus,
+                    keputusan: keputusan,
+                    status: 'SELESAI'
+                }])
+                .select()
+                .single();
+
+            if (errRekod) {
+                alert('Ralat menyimpan rekod: ' + errRekod.message);
+                btn.disabled = false;
+                return;
+            }
+
+            // Simpan setiap jawapan calon merujuk ID soalan asal
+            const dataJawapan = senaraiJawapan.map(j => ({ ...j, rekod_id: rekod.id }));
+            await db.from('jawapan_calon').insert(dataJawapan);
+
+            // Papar keputusan
+            document.getElementById('skrin-ujian').classList.add('hidden');
+            document.getElementById('skrin-selesai').classList.remove('hidden');
+            document.getElementById('papar-markah').innerText = `${betul}/${jumlah} (${peratus}%)`;
+            document.getElementById('papar-keputusan').innerText = `KEPUTUSAN: ${keputusan}`;
+            document.getElementById('pautan-cetak').href = `cetak.html?id=${rekod.id}`;
+        }
+
+        muatKertas();
+    </script>
+</body>
+</html>
