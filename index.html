@@ -946,10 +946,10 @@
 
                let butangAksi = '';
                 if (profilPegawai.jawatan === 'PP' && r.status === 'SELESAI') {
-                    butangAksi = `<button onclick="bukaModalSemak('${r.id}')" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">🔍 Semak &amp; Sahkan</button>`;
+                    butangAksi = `<button onclick="('${r.id}')" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">🔍 Semak &amp; Sahkan</button>`;
                 }
                 if (profilPegawai.jawatan === 'PPD' && r.status === 'DISAHKAN_PP') {
-                    butangAksi = `<button onclick="bukaModalSemak('${r.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">🔍 Semak &amp; Sahkan</button>`;
+                    butangAksi = `<button onclick="('${r.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">🔍 Semak &amp; Sahkan</button>`;
                 }
                 if (profilPegawai.jawatan === 'CPKK') {
                     butangAksi = `<button onclick="padamRekod('${r.id}', '${r.nama_calon}')" class="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg">Padam</button>`;
@@ -1251,12 +1251,16 @@ indeksSemakSemasa = giliranSemak.findIndex(r => String(r.id) === String(rekodIdM
         return;
     }
 
+    document.getElementById('skrin-pegawai').classList.add('hidden');
     document.getElementById('modal-semak').classList.remove('hidden');
+    window.scrollTo(0, 0);
     await paparCalonDalamModal();
-}
-
-function tutupModalSemak() {
+    function tutupModalSemak() {
     document.getElementById('modal-semak').classList.add('hidden');
+    document.getElementById('skrin-pegawai').classList.remove('hidden');
+    window.scrollTo(0, 0);
+    muatSenaraiCalon();
+}
     muatSenaraiCalon();
 }
 
@@ -1323,12 +1327,13 @@ async function paparCalonDalamModal() {
 }
 
 function semakPosisiScroll() {
-    const kotak = document.getElementById('kotak-scroll-semak');
-    // Jika sudah sampai ke penghujung bawah (margin 25px)
-    if (kotak.scrollTop + kotak.clientHeight >= kotak.scrollHeight - 25) {
+    if (document.getElementById('modal-semak').classList.contains('hidden')) return;
+    // Kesan apabila tatalan halaman penuh sampai ke bahagian bawah
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
         kunciButangSemak(false);
     }
 }
+window.addEventListener('scroll', semakPosisiScroll);
 
 function kunciButangSemak(terkunci) {
     const btn = document.getElementById('btn-sahkan-modal');
