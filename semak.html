@@ -88,7 +88,7 @@
                 .from('rekod_calon')
                 .select('*')
                 .eq('status', statusTarget)
-                .order('tarikh_hantar', { ascending: false });
+   
 
             if (error || !senarai || !senarai.length) {
                 document.getElementById('kotak-scroll-semak').innerHTML = `<p class="text-center text-sm text-slate-500 py-10">Tiada calon yang menunggu pengesahan.</p>`;
