@@ -441,6 +441,10 @@
                     document.getElementById('tab-btn-akses').classList.remove('hidden');
                 }
 
+                if (peg.jawatan === 'PP' || peg.jawatan === 'PPD') {
+                   document.getElementById('tab-btn-tt').classList.remove('hidden');
+                }
+                
                 document.getElementById('skrin-pegawai').classList.remove('hidden');
                 muatSenaraiCalon();
             } else {
@@ -1086,6 +1090,102 @@
             muatSenaraiPegawai();
         }
 
+// --- FUNGSI PAD TANDATANGAN DIGITAL (PP & PPD) ---
+let sedangMelukis = false;
+let kanvasSudahDiikat = false;
+
+function bukaModalTandatangan() {
+    document.getElementById('modal-tt').classList.remove('hidden');
+    if (profilPegawai?.url_tandatangan) {
+        document.getElementById('imej-tt-lama').src = profilPegawai.url_tandatangan;
+        document.getElementById('pratonton-tt-lama').classList.remove('hidden');
+    } else {
+        document.getElementById('pratonton-tt-lama').classList.add('hidden');
+    }
+    padamKanvasTT();
+    ikatAcaraKanvas();
+}
+
+function tutupModalTandatangan() {
+    document.getElementById('modal-tt').classList.add('hidden');
+}
+
+function padamKanvasTT() {
+    const c = document.getElementById('kanvas-tt');
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+}
+
+function ikatAcaraKanvas() {
+    if (kanvasSudahDiikat) return;
+    kanvasSudahDiikat = true;
+
+    const c = document.getElementById('kanvas-tt');
+    const ctx = c.getContext('2d');
+    ctx.strokeStyle = '#1e3a8a'; // Dakwat biru rasmi
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const dapatKoordinat = (e) => {
+        const rect = c.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+            x: (clientX - rect.left) * (c.width / rect.width),
+            y: (clientY - rect.top) * (c.height / rect.height)
+        };
+    };
+
+    const mula = (e) => {
+        e.preventDefault();
+        sedangMelukis = true;
+        const p = dapatKoordinat(e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+    };
+
+    const gerak = (e) => {
+        if (!sedangMelukis) return;
+        e.preventDefault();
+        const p = dapatKoordinat(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+    };
+
+    const tamat = () => { sedangMelukis = false; };
+
+    c.addEventListener('mousedown', mula);
+    c.addEventListener('mousemove', gerak);
+    window.addEventListener('mouseup', tamat);
+    c.addEventListener('touchstart', mula, { passive: false });
+    c.addEventListener('touchmove', gerak, { passive: false });
+    window.addEventListener('touchend', tamat);
+}
+
+async function simpanTandatangan() {
+    const c = document.getElementById('kanvas-tt');
+    const dataUrl = c.toDataURL('image/png');
+    const btn = document.getElementById('btn-simpan-tt');
+    btn.disabled = true;
+    btn.innerText = 'Menyimpan...';
+
+    const { error } = await db
+        .from('pegawai')
+        .update({ url_tandatangan: dataUrl })
+        .eq('id', profilPegawai.id);
+
+    btn.disabled = false;
+    btn.innerText = 'Simpan Tandatangan';
+
+    if (error) return alert('Gagal menyimpan tandatangan: ' + error.message);
+
+    profilPegawai.url_tandatangan = dataUrl;
+    alert('Tandatangan digital berjaya disimpan! Ia akan terpapar secara automatik pada cetakan PDF.');
+    tutupModalTandatangan();
+}
+
+        
         mulakanPortal();
     </script>
 </body>
