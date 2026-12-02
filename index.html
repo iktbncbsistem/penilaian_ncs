@@ -944,12 +944,12 @@
                         : `<span class="text-xs text-slate-400">Tiada ulasan PPL</span>`;
                 }
 
-               let butangAksi = '';
+                let butangAksi = '';
                 if (profilPegawai.jawatan === 'PP' && r.status === 'SELESAI') {
-                    butangAksi = `<button onclick="('${r.id}')" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">🔍 Semak &amp; Sahkan</button>`;
+                    butangAksi = `<a href="semak.html?id=${r.id}" target="_blank" class="inline-block bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">🔍 Semak &amp; Sahkan</a>`;
                 }
                 if (profilPegawai.jawatan === 'PPD' && r.status === 'DISAHKAN_PP') {
-                    butangAksi = `<button onclick="('${r.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">🔍 Semak &amp; Sahkan</button>`;
+                    butangAksi = `<a href="semak.html?id=${r.id}" target="_blank" class="inline-block bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">🔍 Semak &amp; Sahkan</a>`;
                 }
                 if (profilPegawai.jawatan === 'CPKK') {
                     butangAksi = `<button onclick="padamRekod('${r.id}', '${r.nama_calon}')" class="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg">Padam</button>`;
