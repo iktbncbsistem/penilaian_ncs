@@ -890,9 +890,12 @@
             const tapisSem = document.getElementById('tapis-semester').value;
             let senarai = data;
 
+
             if (tapisSem !== 'SEMUA') {
                 senarai = senarai.filter(r => String(r.kertas_penilaian?.semester || 1) === tapisSem);
             }
+            senaraiCalonSemasa = senarai;
+
 
             const lulus = senarai.filter(r => r.keputusan === 'LULUS').length;
             document.getElementById('stat-jumlah').innerText = senarai.length;
@@ -1242,8 +1245,11 @@ async function bukaModalSemak(rekodIdMula) {
     const statusTarget = profilPegawai.jawatan === 'PP' ? 'SELESAI' : 'DISAHKAN_PP';
     giliranSemak = senaraiCalonSemasa.filter(r => r.status === statusTarget);
 
-    indeksSemakSemasa = giliranSemak.findIndex(r => r.id === rekodIdMula);
-    if (indeksSemakSemasa === -1) return;
+indeksSemakSemasa = giliranSemak.findIndex(r => String(r.id) === String(rekodIdMula));
+    if (indeksSemakSemasa === -1) {
+        alert('Rekod calon tidak ditemui dalam senarai semasa. Sila klik Muat Semula.');
+        return;
+    }
 
     document.getElementById('modal-semak').classList.remove('hidden');
     await paparCalonDalamModal();
