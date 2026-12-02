@@ -81,8 +81,9 @@
             </div>
 
             <div class="bg-white rounded-xl shadow-sm overflow-hidden">
-                <div class="px-5 py-4 border-b">
+                <div class="px-5 py-4 border-b flex justify-between items-center">
                     <h2 class="font-bold">Senarai Rekod Penilaian Calon</h2>
+                    <span id="nota-peranan" class="text-xs text-slate-500"></span>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm text-left">
@@ -185,14 +186,12 @@
             const adalahKBS = emel.endsWith('@kbs.gov.my');
             const adalahGmail = emel.endsWith('@gmail.com');
 
-            // 1. Tolak terus jika bukan @kbs.gov.my atau @gmail.com
             if (!adalahKBS && !adalahGmail) {
                 await db.auth.signOut();
                 paparRalat(`⛔ <strong>Akses Ditolak (${emel}):</strong> Hanya akaun rasmi <strong>@kbs.gov.my</strong> atau <strong>@gmail.com</strong> yang diluluskan Pentadbir dibenarkan.`);
                 return;
             }
 
-            // 2. Semak sama ada e-mel berdaftar dan aktif dalam jadual pegawai
             const { data, error } = await db
                 .from('pegawai')
                 .select('*')
@@ -217,6 +216,7 @@
 
             if (data.jawatan === 'ADMIN') {
                 document.getElementById('btn-panel-admin').classList.remove('hidden');
+                document.getElementById('nota-peranan').innerText = 'Mod Pemantauan Admin (Pengesahan hanya oleh PP & PPD)';
             }
 
             document.getElementById('skrin-login').classList.add('hidden');
@@ -311,7 +311,7 @@
             muatSenaraiPegawai();
         }
 
-        // --- FUNGSI PP & PPD: SENARAI & PENGESAHAN CALON ---
+        // --- FUNGSI SENARAI & PENGESAHAN CALON (KHAS PP & PPD SAHAJA) ---
         async function muatSenaraiCalon() {
             const { data, error } = await db
                 .from('rekod_calon')
@@ -344,15 +344,20 @@
                 if (r.status === 'DISAHKAN_PP') badgeStatus = `<span class="px-2 py-1 rounded text-xs font-semibold bg-blue-100 text-blue-800">Menunggu PPD</span>`;
                 if (r.status === 'DISAHKAN_PPD') badgeStatus = `<span class="px-2 py-1 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">✓ Lengkap PP & PPD</span>`;
 
-                let butangSahkan = '';
-                if ((profilPegawai.jawatan === 'PP' || profilPegawai.jawatan === 'ADMIN') && r.status === 'SELESAI') {
-                    butangSahkan = `<button onclick="sahkanPP('${r.id}')" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Sahkan (PP)</button>`;
+                // HANYA PP boleh klik Sahkan (PP), HANYA PPD boleh klik Sahkan (PPD)
+                let butangTindakan = '';
+                if (profilPegawai.jawatan === 'PP' && r.status === 'SELESAI') {
+                    butangTindakan = `<button onclick="sahkanPP('${r.id}')" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Sahkan (PP)</button>`;
                 }
-                if ((profilPegawai.jawatan === 'PPD' || profilPegawai.jawatan === 'ADMIN') && r.status === 'DISAHKAN_PP') {
-                    butangSahkan = `<button onclick="sahkanPPD('${r.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Sahkan (PPD)</button>`;
+                if (profilPegawai.jawatan === 'PPD' && r.status === 'DISAHKAN_PP') {
+                    butangTindakan = `<button onclick="sahkanPPD('${r.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Sahkan (PPD)</button>`;
+                }
+                if (profilPegawai.jawatan === 'ADMIN') {
+                    butangTindakan = `<button onclick="padamRekodCalon('${r.id}', '${r.nama_calon}')" class="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg">Padam</button>`;
                 }
 
-                const inputUlasan = ((profilPegawai.jawatan === 'PP' || profilPegawai.jawatan === 'ADMIN') && r.status === 'SELESAI')
+                // HANYA PP boleh menyunting kotak ulasan semasa status SELESAI
+                const inputUlasan = (profilPegawai.jawatan === 'PP' && r.status === 'SELESAI')
                     ? `<input type="text" id="ulasan_${r.id}" value="${r.ulasan_pp || (r.keputusan === 'LULUS' ? 'TERAMPIL' : 'ULANG NILAI')}" class="border rounded px-2 py-1 text-xs w-40 uppercase">`
                     : `<span class="text-xs text-slate-600">${r.ulasan_pp || '-'}</span>`;
 
@@ -370,7 +375,7 @@
                         <td class="px-4 py-3">${badgeStatus}</td>
                         <td class="px-4 py-3">${inputUlasan}</td>
                         <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                            ${butangSahkan}
+                            ${butangTindakan}
                             <a href="cetak.html?id=${r.id}" target="_blank" class="inline-block bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
                                 Cetak PDF
                             </a>
@@ -411,6 +416,16 @@
 
             if (error) {
                 alert('Gagal mengesahkan: ' + error.message);
+                return;
+            }
+            muatSenaraiCalon();
+        }
+
+        async function padamRekodCalon(rekodId, namaCalon) {
+            if (!confirm(`Padam rekod penilaian bagi ${namaCalon}? Tindakan ini tidak boleh diundur.`)) return;
+            const { error } = await db.from('rekod_calon').delete().eq('id', rekodId);
+            if (error) {
+                alert('Gagal memadam rekod: ' + error.message);
                 return;
             }
             muatSenaraiCalon();
