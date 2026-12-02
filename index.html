@@ -365,43 +365,43 @@
     </div>
 </div>
 
-<!-- MODAL SEMAKAN JAWAPAN BERANTAI (SCROLL-TO-SIGN + AUTO-NEXT) -->
-<div id="modal-semak" class="hidden fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-3 sm:p-5">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden">
-        <!-- Header Modal -->
-        <div class="bg-slate-900 text-white px-5 py-4 flex justify-between items-center gap-3">
-            <div>
-                <p id="semak-baki-giliran" class="text-[11px] font-bold text-amber-300 uppercase tracking-wide"></p>
-                <h3 id="semak-nama-calon" class="font-bold text-base sm:text-lg leading-tight"></h3>
-                <p id="semak-info-calon" class="text-xs text-slate-300 mt-0.5"></p>
-            </div>
-            <button onclick="tutupModalSemak()" class="text-slate-400 hover:text-white text-2xl font-bold px-2">&times;</button>
+<!-- SKRIN SEMAKAN JAWAPAN BERANTAI (PAPARAN PENUH) -->
+<div id="modal-semak" class="hidden max-w-4xl mx-auto pb-10">
+    <!-- Bar Atas Melekat (Sticky) -->
+    <div class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 mb-5 sticky top-2 z-30 shadow-lg flex flex-wrap justify-between items-center gap-3">
+        <div>
+            <p id="semak-baki-giliran" class="text-[11px] font-bold text-amber-300 uppercase tracking-wide"></p>
+            <h3 id="semak-nama-calon" class="font-bold text-base sm:text-xl leading-tight"></h3>
+            <p id="semak-info-calon" class="text-xs text-slate-300 mt-0.5"></p>
+        </div>
+        <button onclick="tutupModalSemak()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">
+            ← Kembali ke Senarai
+        </button>
+    </div>
+
+    <!-- Senarai Jawapan (Tatal Halaman Biasa) -->
+    <div id="kotak-scroll-semak" class="space-y-3 mb-6">
+        <p class="text-center text-sm text-slate-400 py-10">Memuatkan kertas jawapan calon...</p>
+    </div>
+
+    <!-- Bahagian Pengesahan & Auto-Next di Bawah -->
+    <div class="bg-white border-2 border-slate-200 rounded-2xl shadow-md p-5 space-y-4">
+        <div id="ruang-catatan-modal" class="hidden flex flex-wrap items-center gap-2">
+            <label class="text-xs font-bold text-slate-600">Catatan / Ulasan PP:</label>
+            <input type="text" id="input-ulasan-modal" class="flex-1 border rounded-lg px-3 py-2 text-xs font-bold uppercase bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none">
         </div>
 
-        <!-- Senarai Jawapan (Wajib Scroll Sampai Bawah) -->
-        <div id="kotak-scroll-semak" onscroll="semakPosisiScroll()" class="flex-1 overflow-y-auto p-5 space-y-3 bg-slate-50">
-            <p class="text-center text-sm text-slate-400 py-10">Memuatkan kertas jawapan calon...</p>
-        </div>
-
-        <!-- Footer Pengesahan & Auto-Next -->
-        <div class="bg-white border-t p-4 space-y-3">
-            <!-- Ruangan Ulasan PP (Auto-isi TERAMPIL / ULANG NILAI) -->
-            <div id="ruang-catatan-modal" class="hidden flex flex-wrap items-center gap-2">
-                <label class="text-xs font-bold text-slate-600">Catatan / Ulasan PP:</label>
-                <input type="text" id="input-ulasan-modal" class="flex-1 border rounded-lg px-3 py-1.5 text-xs font-bold uppercase bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none">
-            </div>
-
-            <div class="flex flex-wrap justify-between items-center gap-3">
-                <p id="status-scroll-semak" class="text-xs font-bold text-amber-600">
-                    ⬇️ Sila tatal (scroll) hingga soalan terakhir untuk membuka kunci tandatangan.
-                </p>
-                <button type="button" id="btn-sahkan-modal" onclick="sahkanDanSeterusnya()" disabled
-                    class="w-full sm:w-auto bg-slate-300 text-slate-500 font-bold text-xs px-5 py-3 rounded-xl cursor-not-allowed transition">
-                    🔒 Sahkan &amp; Tandatangan
-                </button>
-            </div>
+        <div class="flex flex-wrap justify-between items-center gap-3">
+            <p id="status-scroll-semak" class="text-xs font-bold text-amber-600">
+                ⬇️ Sila tatal (scroll) hingga soalan terakhir untuk membuka kunci tandatangan.
+            </p>
+            <button type="button" id="btn-sahkan-modal" onclick="sahkanDanSeterusnya()" disabled
+                class="w-full sm:w-auto bg-slate-300 text-slate-500 font-bold text-xs px-6 py-3.5 rounded-xl cursor-not-allowed transition">
+                🔒 Sahkan &amp; Tandatangan
+            </button>
         </div>
     </div>
+</div>
 </div>
     
     <script>
