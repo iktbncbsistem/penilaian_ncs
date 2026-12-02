@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Semakan Kertas Jawapan Calon</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen p-3 sm:p-6">
+
+    <div class="max-w-4xl mx-auto pb-12">
+        <!-- Bar Atas Melekat (Sticky) -->
+        <div class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 mb-5 sticky top-2 z-30 shadow-lg flex flex-wrap justify-between items-center gap-3">
+            <div>
+                <p id="semak-baki-giliran" class="text-[11px] font-bold text-amber-300 uppercase tracking-wide">Memuatkan...</p>
+                <h1 id="semak-nama-calon" class="font-bold text-base sm:text-xl leading-tight">-</h1>
+                <p id="semak-info-calon" class="text-xs text-slate-300 mt-0.5">-</p>
+            </div>
+            <button onclick="window.close()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">
+                ✕ Tutup Tab
+            </button>
+        </div>
+
+        <!-- Senarai Jawapan -->
+        <div id="kotak-scroll-semak" class="space-y-3 mb-6">
+            <p class="text-center text-sm text-slate-400 py-10">Memuatkan kertas jawapan calon...</p>
+        </div>
+
+        <!-- Bahagian Pengesahan & Auto-Next -->
+        <div class="bg-white border-2 border-slate-200 rounded-2xl shadow-md p-5 space-y-4">
+            <div id="ruang-catatan-modal" class="hidden flex flex-wrap items-center gap-2">
+                <label class="text-xs font-bold text-slate-600">Catatan / Ulasan PP:</label>
+                <input type="text" id="input-ulasan-modal" class="flex-1 border rounded-lg px-3 py-2 text-xs font-bold uppercase bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none">
+            </div>
+
+            <div class="flex flex-wrap justify-between items-center gap-3">
+                <p id="status-scroll-semak" class="text-xs font-bold text-amber-600">
+                    ⬇️ Sila tatal (scroll) hingga soalan terakhir untuk membuka kunci tandatangan.
+                </p>
+                <button type="button" id="btn-sahkan-modal" onclick="sahkanDanSeterusnya()" disabled
+                    class="w-full sm:w-auto bg-slate-300 text-slate-500 font-bold text-xs px-6 py-3.5 rounded-xl cursor-not-allowed transition">
+                    🔒 Sahkan &amp; Tandatangan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // GANTIKAN DENGAN URL & ANON KEY SUPABASE BOS (SALIN DARI index.html / cetak.html)
+        const SUPABASE_URL = 'LETAK_URL_SUPABASE_DI_SINI';
+        const SUPABASE_KEY = 'LETAK_ANON_KEY_SUPABASE_DI_SINI';
+        const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let profilPegawai = null;
+        let giliranSemak = [];
+        let indeksSemakSemasa = 0;
+
+        async function mulaSemakan() {
+            const params = new URLSearchParams(window.location.search);
+            const rekodIdMula = params.get('id');
+
+            const { data: { session } } = await db.auth.getSession();
+            if (!session) {
+                alert('Sesi log masuk tamat. Sila log masuk semula di portal utama.');
+                window.close();
+                return;
+            }
+
+            const emel = session.user.email.toLowerCase().trim();
+            const { data: peg } = await db.from('pegawai').select('*').ilike('emel', emel).maybeSingle();
+            if (!peg || (peg.jawatan !== 'PP' && peg.jawatan !== 'PPD')) {
+                alert('Akses terhad kepada PP dan PPD sahaja.');
+                window.close();
+                return;
+            }
+            profilPegawai = peg;
+
+            if (!profilPegawai.url_tandatangan) {
+                alert('Anda belum menyimpan Tandatangan Digital. Sila klik "✍️ Tandatangan Saya" di portal utama terlebih dahulu.');
+                window.close();
+                return;
+            }
+
+            // Tarik semua calon yang menunggu pengesahan peranan semasa
+            const statusTarget = profilPegawai.jawatan === 'PP' ? 'SELESAI' : 'DISAHKAN_PP';
+            const { data: senarai, error } = await db
+                .from('rekod_calon')
+                .select('*')
+                .eq('status', statusTarget)
+                .order('tarikh_hantar', { ascending: false });
+
+            if (error || !senarai || !senarai.length) {
+                document.getElementById('kotak-scroll-semak').innerHTML = `<p class="text-center text-sm text-slate-500 py-10">Tiada calon yang menunggu pengesahan.</p>`;
+                return;
+            }
+
+            giliranSemak = senarai;
+            indeksSemakSemasa = giliranSemak.findIndex(r => String(r.id) === String(rekodIdMula));
+            if (indeksSemakSemasa === -1) indeksSemakSemasa = 0;
+
+            await paparCalon();
+        }
+
+        async function paparCalon() {
+            const r = giliranSemak[indeksSemakSemasa];
+            document.getElementById('semak-baki-giliran').innerText = `Semakan ${indeksSemakSemasa + 1} daripada ${giliranSemak.length} calon menunggu`;
+            document.getElementById('semak-nama-calon').innerText = r.nama_calon;
+            document.getElementById('semak-info-calon').innerText = `${r.no_kp} • Markah: ${r.markah_betul}/${r.jumlah_markah} (${r.peratus}%) — ${r.keputusan}`;
+
+            const ruangCatatan = document.getElementById('ruang-catatan-modal');
+            if (profilPegawai.jawatan === 'PP') {
+                ruangCatatan.classList.remove('hidden');
+                document.getElementById('input-ulasan-modal').value = r.ulasan_pp || (r.keputusan === 'LULUS' ? 'TERAMPIL' : 'ULANG NILAI');
+            } else {
+                ruangCatatan.classList.add('hidden');
+            }
+
+            kunciButangSemak(true);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            const kotak = document.getElementById('kotak-scroll-semak');
+            kotak.innerHTML = `<p class="text-center text-sm text-slate-400 py-10">Memuatkan kertas jawapan...</p>`;
+
+            const { data: jawapan, error } = await db
+                .from('jawapan_calon')
+                .select(`jawapan_dipilih, adalah_betul, soalan (teks_soalan, pilihan_a, pilihan_b, pilihan_c, pilihan_d, jawapan_betul)`)
+                .eq('rekod_id', r.id);
+
+            if (error || !jawapan || !jawapan.length) {
+                kotak.innerHTML = `<p class="text-center text-sm text-red-500 py-10">Tiada rekod jawapan ditemui.</p>`;
+                kunciButangSemak(false);
+                return;
+            }
+
+            kotak.innerHTML = jawapan.map((j, idx) => {
+                const s = j.soalan;
+                const warnaKad = j.adalah_betul ? 'border-emerald-200 bg-white' : 'border-red-200 bg-red-50/40';
+                const lencana = j.adalah_betul
+                    ? `<span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">✓ BETUL</span>`
+                    : `<span class="text-xs font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded">✗ SALAH (Skema: ${s.jawapan_betul})</span>`;
+                const teksDipilih = j.jawapan_dipilih ? s[`pilihan_${j.jawapan_dipilih.toLowerCase()}`] : 'Tidak dijawab';
+
+                return `
+                    <div class="border rounded-xl p-4 ${warnaKad}">
+                        <div class="flex justify-between items-start gap-2 mb-1.5">
+                            <p class="font-bold text-sm text-slate-800">${idx + 1}. ${s.teks_soalan}</p>
+                            <div class="shrink-0">${lencana}</div>
+                        </div>
+                        <p class="text-xs text-slate-600">
+                            Jawapan Calon: <strong class="${j.adalah_betul ? 'text-emerald-700' : 'text-red-700'}">${j.jawapan_dipilih || '-'}. ${teksDipilih}</strong>
+                        </p>
+                    </div>
+                `;
+            }).join('');
+
+            setTimeout(semakPosisiScroll, 200);
+        }
+
+        function semakPosisiScroll() {
+            if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
+                kunciButangSemak(false);
+            }
+        }
+        window.addEventListener('scroll', semakPosisiScroll);
+
+        function kunciButangSemak(terkunci) {
+            const btn = document.getElementById('btn-sahkan-modal');
+            const teks = document.getElementById('status-scroll-semak');
+            const adaSeterusnya = indeksSemakSemasa < giliranSemak.length - 1;
+
+            if (terkunci) {
+                btn.disabled = true;
+                btn.className = 'w-full sm:w-auto bg-slate-300 text-slate-500 font-bold text-xs px-6 py-3.5 rounded-xl cursor-not-allowed transition';
+                btn.innerText = '🔒 Sahkan & Tandatangan';
+                teks.innerText = '⬇️ Sila tatal (scroll) hingga soalan terakhir untuk membuka kunci tandatangan.';
+                teks.className = 'text-xs font-bold text-amber-600';
+            } else {
+                btn.disabled = false;
+                btn.className = 'w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-6 py-3.5 rounded-xl shadow cursor-pointer transition';
+                btn.innerText = adaSeterusnya ? '✍️ Sahkan, Tandatangan & Calon Seterusnya →' : '✍️ Sahkan, Tandatangan & Selesai ✓';
+                teks.innerText = '✓ Semua jawapan telah disemak. Sedia untuk pengesahan & tandatangan digital.';
+                teks.className = 'text-xs font-bold text-emerald-700';
+            }
+        }
+
+        async function sahkanDanSeterusnya() {
+            const r = giliranSemak[indeksSemakSemasa];
+            const btn = document.getElementById('btn-sahkan-modal');
+            btn.disabled = true;
+            btn.innerText = 'Menyimpan pengesahan...';
+
+            let kemaskini = {};
+            if (profilPegawai.jawatan === 'PP') {
+                const ulasan = document.getElementById('input-ulasan-modal').value.trim().toUpperCase() || (r.keputusan === 'LULUS' ? 'TERAMPIL' : 'ULANG NILAI');
+                kemaskini = {
+                    pp_id: profilPegawai.id,
+                    ulasan_pp: ulasan,
+                    tarikh_sahkan_pp: new Date().toISOString(),
+                    status: 'DISAHKAN_PP'
+                };
+            } else if (profilPegawai.jawatan === 'PPD') {
+                kemaskini = {
+                    ppd_id: profilPegawai.id,
+                    tarikh_sahkan_ppd: new Date().toISOString(),
+                    status: 'DISAHKAN_PPD'
+                };
+            }
+
+            const { error } = await db.from('rekod_calon').update(kemaskini).eq('id', r.id);
+            if (error) {
+                alert('Ralat pengesahan: ' + error.message);
+                kunciButangSemak(false);
+                return;
+            }
+
+            if (indeksSemakSemasa < giliranSemak.length - 1) {
+                indeksSemakSemasa++;
+                await paparCalon();
+            } else {
+                alert('Tahniah! Semua calon yang menunggu telah selesai disemak dan ditandatangani. Tab ini akan ditutup.');
+                window.close();
+            }
+        }
+
+        mulaSemakan();
+    </script>
+</body>
+</html>
