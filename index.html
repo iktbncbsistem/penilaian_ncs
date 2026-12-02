@@ -216,12 +216,18 @@
                     <button onclick="tukarTabPegawai('calon')" id="tab-btn-calon" class="bg-blue-800 text-white text-xs font-bold px-4 py-2 rounded-lg">
                         📋 Rekod Penilaian Calon
                     </button>
+                    
                     <button onclick="tukarTabPegawai('kertas')" id="tab-btn-kertas" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2 rounded-lg">
                         📚 Tetapan Kertas &amp; Semester
                     </button>
+                    
                     <button onclick="tukarTabPegawai('akses')" id="tab-btn-akses" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2 rounded-lg">
                         👥 Urus Pegawai &amp; PPL
+                        </button>
+                        <button onclick="bukaModalTandatangan()" id="tab-btn-tt" class="hidden bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold px-4 py-2 rounded-lg">
+                      ✍️ Tandatangan Saya
                     </button>
+              
                     <button onclick="muatSenaraiCalon()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg">
                         ↻ Muat Semula
                     </button>
@@ -332,7 +338,32 @@
 
         </div>
     </div>
+<!-- MODAL PAD TANDATANGAN DIGITAL (PP & PPD) -->
+<div id="modal-tt" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+        <div class="flex justify-between items-center mb-3">
+            <h3 class="font-bold text-base">✍️ Tandatangan Digital Rasmi</h3>
+            <button onclick="tutupModalTandatangan()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+        </div>
+        <p class="text-xs text-slate-500 mb-3">Lukis tandatangan anda di dalam kotak di bawah (boleh guna tetikus atau jari di skrin telefon). Ia akan dipaparkan pada cetakan PDF JPK.</p>
 
+        <div id="pratonton-tt-lama" class="hidden mb-3 p-2 bg-slate-50 border rounded-xl text-center">
+            <p class="text-[11px] text-slate-500 mb-1">Tandatangan semasa yang disimpan:</p>
+            <img id="imej-tt-lama" src="" class="h-14 mx-auto object-contain">
+        </div>
+
+        <canvas id="kanvas-tt" width="380" height="160" class="w-full border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 touch-none cursor-crosshair"></canvas>
+
+        <div class="flex justify-between gap-2 mt-4">
+            <button type="button" onclick="padamKanvasTT()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2.5 rounded-xl">
+                Padam / Ulang
+            </button>
+            <button type="button" onclick="simpanTandatangan()" id="btn-simpan-tt" class="flex-1 bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl">
+                Simpan Tandatangan
+            </button>
+        </div>
+    </div>
+</div>
     <script>
         // --- KONFIGURASI SUPABASE ---
         const SUPABASE_URL = 'https://aigndndoujdcngtwsusg.supabase.co';
