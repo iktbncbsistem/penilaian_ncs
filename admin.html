@@ -3,33 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard PP & PPD - Penilaian TVET</title>
+    <title>Portal PP, PPD & Admin - Penilaian TVET</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-slate-100 min-h-screen text-slate-800">
 
-    <!-- Skrin Log Masuk Pegawai -->
-    <div id="skrin-login" class="max-w-md mx-auto pt-20 px-4">
-        <div class="bg-white rounded-xl shadow-md p-6 border-t-4 border-blue-800">
-            <p class="text-xs font-bold text-blue-700 uppercase">Portal Pegawai JPK</p>
-            <h1 class="text-xl font-bold mt-1 mb-5">Log Masuk PP / PPD</h1>
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-sm font-medium mb-1">E-mel Pegawai</label>
-                    <input type="email" id="login-emel" placeholder="pp@iktbn.gov.my" 
-                        class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-600">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium mb-1">Kata Laluan</label>
-                    <input type="password" id="login-pass" placeholder="••••••••" 
-                        class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-600">
-                </div>
-                <button onclick="logMasuk()" id="btn-login"
-                    class="w-full bg-blue-800 hover:bg-blue-900 text-white font-semibold py-2.5 rounded-lg transition">
-                    Log Masuk
-                </button>
-            </div>
+    <!-- Skrin Log Masuk Google -->
+    <div id="skrin-login" class="max-w-md mx-auto pt-24 px-4">
+        <div class="bg-white rounded-2xl shadow-md p-8 border-t-4 border-blue-800 text-center">
+            <p class="text-xs font-bold text-blue-700 uppercase tracking-wider">IKTBN Chembong • Portal Pegawai</p>
+            <h1 class="text-xl font-bold mt-2 mb-2">Pengesahan Penilaian JPK</h1>
+            <p class="text-xs text-slate-500 mb-6">
+                Log masuk menggunakan akaun rasmi <strong>@kbs.gov.my</strong>.<br>
+                (Akaun <em>@gmail.com</em> memerlukan kebenaran Pentadbir).
+            </p>
+
+            <div id="kotak-ralat" class="hidden mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 text-left"></div>
+
+            <button onclick="logMasukGoogle()" id="btn-google"
+                class="w-full flex items-center justify-center gap-3 bg-white hover:bg-slate-50 text-slate-700 font-semibold py-3 px-4 border border-slate-300 rounded-xl shadow-sm transition">
+                <svg class="w-5 h-5" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/>
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+                    <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+                </svg>
+                <span>Log Masuk dengan Google</span>
+            </button>
         </div>
     </div>
 
@@ -40,8 +41,15 @@
             <div>
                 <span id="lencana-jawatan" class="text-xs font-bold bg-blue-100 text-blue-800 px-2.5 py-1 rounded uppercase"></span>
                 <h1 id="nama-pegawai" class="text-lg font-bold mt-1"></h1>
+                <p id="emel-pegawai" class="text-xs text-slate-500"></p>
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
+                <button id="btn-panel-admin" onclick="tukarTab('admin')" class="hidden bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-sm font-semibold px-4 py-2 rounded-lg">
+                    ⚙️ Urus Akses Pegawai
+                </button>
+                <button id="btn-panel-calon" onclick="tukarTab('calon')" class="hidden bg-blue-50 hover:bg-blue-100 text-blue-800 text-sm font-semibold px-4 py-2 rounded-lg">
+                    📋 Senarai Calon
+                </button>
                 <button onclick="muatSenaraiCalon()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium px-4 py-2 rounded-lg">
                     ↻ Muat Semula
                 </button>
@@ -51,45 +59,89 @@
             </div>
         </div>
 
-        <!-- Ringkasan Statistik -->
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-            <div class="bg-white p-4 rounded-xl shadow-sm">
-                <p class="text-xs text-slate-500">Jumlah Calon</p>
-                <p id="stat-jumlah" class="text-2xl font-bold">0</p>
+        <!-- TAB 1: SENARAI PENILAIAN CALON -->
+        <div id="tab-calon">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <div class="bg-white p-4 rounded-xl shadow-sm">
+                    <p class="text-xs text-slate-500">Jumlah Calon</p>
+                    <p id="stat-jumlah" class="text-2xl font-bold">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm">
+                    <p class="text-xs text-slate-500">Lulus / Gagal</p>
+                    <p id="stat-lulus" class="text-2xl font-bold text-emerald-600">0 / 0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm">
+                    <p class="text-xs text-slate-500">Menunggu PP</p>
+                    <p id="stat-pp" class="text-2xl font-bold text-amber-600">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm">
+                    <p class="text-xs text-slate-500">Selesai Disahkan PPD</p>
+                    <p id="stat-ppd" class="text-2xl font-bold text-blue-700">0</p>
+                </div>
             </div>
-            <div class="bg-white p-4 rounded-xl shadow-sm">
-                <p class="text-xs text-slate-500">Lulus / Gagal</p>
-                <p id="stat-lulus" class="text-2xl font-bold text-emerald-600">0 / 0</p>
-            </div>
-            <div class="bg-white p-4 rounded-xl shadow-sm">
-                <p class="text-xs text-slate-500">Menunggu PP</p>
-                <p id="stat-pp" class="text-2xl font-bold text-amber-600">0</p>
-            </div>
-            <div class="bg-white p-4 rounded-xl shadow-sm">
-                <p class="text-xs text-slate-500">Selesai Disahkan PPD</p>
-                <p id="stat-ppd" class="text-2xl font-bold text-blue-700">0</p>
+
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b">
+                    <h2 class="font-bold">Senarai Rekod Penilaian Calon</h2>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50 text-slate-600 uppercase text-xs border-b">
+                            <tr>
+                                <th class="px-4 py-3">Tarikh</th>
+                                <th class="px-4 py-3">Nama Calon & No. KP</th>
+                                <th class="px-4 py-3">Markah</th>
+                                <th class="px-4 py-3">Status Pengesahan</th>
+                                <th class="px-4 py-3">Ulasan PP</th>
+                                <th class="px-4 py-3 text-right">Tindakan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="jadual-calon" class="divide-y"></tbody>
+                    </table>
+                </div>
             </div>
         </div>
 
-        <!-- Jadual Rekod Calon -->
-        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
-            <div class="px-5 py-4 border-b flex justify-between items-center">
-                <h2 class="font-bold">Senarai Rekod Penilaian Calon</h2>
+        <!-- TAB 2: PANEL KAWALAN AKSES PEGAWAI (KHAS ADMIN) -->
+        <div id="tab-admin" class="hidden space-y-6">
+            <div class="bg-white rounded-xl shadow-sm p-6">
+                <h2 class="font-bold text-lg mb-1">Tambah / Benarkan Akses Pegawai</h2>
+                <p class="text-xs text-slate-500 mb-4">Hanya e-mel <strong>@kbs.gov.my</strong> atau akaun <strong>@gmail.com</strong> yang didaftarkan oleh Admin di sini dibenarkan log masuk.</p>
+                
+                <div class="grid md:grid-cols-4 gap-3">
+                    <input type="text" id="peg-nama" placeholder="NAMA PENUH PEGAWAI" class="border rounded-lg px-3 py-2 text-sm uppercase md:col-span-2">
+                    <input type="email" id="peg-emel" placeholder="contoh@kbs.gov.my atau @gmail.com" class="border rounded-lg px-3 py-2 text-sm lowercase">
+                    <div class="flex gap-2">
+                        <select id="peg-jawatan" class="border rounded-lg px-3 py-2 text-sm flex-1">
+                            <option value="PP">PP (Pengajar)</option>
+                            <option value="PPD">PPD</option>
+                            <option value="ADMIN">ADMIN</option>
+                        </select>
+                        <button onclick="tambahPegawai()" class="bg-blue-700 hover:bg-blue-800 text-white font-semibold px-4 py-2 rounded-lg text-sm">
+                            Simpan
+                        </button>
+                    </div>
+                </div>
             </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left">
-                    <thead class="bg-slate-50 text-slate-600 uppercase text-xs border-b">
-                        <tr>
-                            <th class="px-4 py-3">Tarikh</th>
-                            <th class="px-4 py-3">Nama Calon & No. KP</th>
-                            <th class="px-4 py-3">Markah</th>
-                            <th class="px-4 py-3">Status Pengesahan</th>
-                            <th class="px-4 py-3">Ulasan PP</th>
-                            <th class="px-4 py-3 text-right">Tindakan</th>
-                        </tr>
-                    </thead>
-                    <tbody id="jadual-calon" class="divide-y"></tbody>
-                </table>
+
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b">
+                    <h2 class="font-bold">Senarai Pegawai Dibenarkan (Whitelist)</h2>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50 text-slate-600 uppercase text-xs border-b">
+                            <tr>
+                                <th class="px-4 py-3">Nama Penuh</th>
+                                <th class="px-4 py-3">E-mel Google</th>
+                                <th class="px-4 py-3">Peranan</th>
+                                <th class="px-4 py-3">Jenis Domain</th>
+                                <th class="px-4 py-3 text-right">Tindakan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="jadual-pegawai" class="divide-y"></tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
@@ -101,78 +153,180 @@
 
         let profilPegawai = null;
 
-        // Semak sesi semasa halaman dibuka
-        async function semakSesi() {
-            const { data: { session } } = await db.auth.getSession();
-            if (session) {
-                await muatProfilPegawai(session.user.email);
-            }
+        function paparRalat(mesej) {
+            const k = document.getElementById('kotak-ralat');
+            k.innerHTML = mesej;
+            k.classList.remove('hidden');
         }
 
-        async function logMasuk() {
-            const email = document.getElementById('login-emel').value.trim();
-            const password = document.getElementById('login-pass').value;
-            const btn = document.getElementById('btn-login');
-            btn.disabled = true;
-            btn.innerText = 'Sedang mengesahkan...';
-
-            const { data, error } = await db.auth.signInWithPassword({ email, password });
-            btn.disabled = false;
-            btn.innerText = 'Log Masuk';
-
-            if (error) {
-                alert('Gagal log masuk: ' + error.message);
-                return;
-            }
-            await muatProfilPegawai(data.user.email);
+        async function logMasukGoogle() {
+            const { error } = await db.auth.signInWithOAuth({
+                provider: 'google',
+                options: {
+                    redirectTo: window.location.origin + '/admin.html'
+                }
+            });
+            if (error) paparRalat('Gagal menyambung ke Google: ' + error.message);
         }
 
         async function logKeluar() {
             await db.auth.signOut();
-            location.reload();
+            window.location.href = '/admin.html';
         }
 
-        async function muatProfilPegawai(emel) {
+        async function semakSesi() {
+            const { data: { session } } = await db.auth.getSession();
+            if (session && session.user) {
+                await sahkanAksesPegawai(session.user.email.toLowerCase());
+            }
+        }
+
+        async function sahkanAksesPegawai(emel) {
+            const adalahKBS = emel.endsWith('@kbs.gov.my');
+            const adalahGmail = emel.endsWith('@gmail.com');
+
+            // 1. Tolak terus jika bukan @kbs.gov.my atau @gmail.com
+            if (!adalahKBS && !adalahGmail) {
+                await db.auth.signOut();
+                paparRalat(`⛔ <strong>Akses Ditolak (${emel}):</strong> Hanya akaun rasmi <strong>@kbs.gov.my</strong> atau <strong>@gmail.com</strong> yang diluluskan Pentadbir dibenarkan.`);
+                return;
+            }
+
+            // 2. Semak sama ada e-mel berdaftar dan aktif dalam jadual pegawai
             const { data, error } = await db
                 .from('pegawai')
                 .select('*')
-                .eq('emel', emel)
+                .ilike('emel', emel)
+                .eq('aktif', true)
                 .single();
 
             if (error || !data) {
-                alert('E-mel ini tiada dalam rekod jadual Pegawai (PP/PPD).');
                 await db.auth.signOut();
+                if (adalahGmail) {
+                    paparRalat(`⛔ <strong>Kebenaran Diperlukan (${emel}):</strong> Akaun <em>@gmail.com</em> ini belum diberi kebenaran oleh ADMIN sistem.`);
+                } else {
+                    paparRalat(`⛔ <strong>Belum Didaftarkan (${emel}):</strong> Sila minta ADMIN daftarkan e-mel @kbs.gov.my anda sebagai PP atau PPD.`);
+                }
                 return;
             }
 
             profilPegawai = data;
             document.getElementById('lencana-jawatan').innerText = `PERANAN: ${data.jawatan}`;
             document.getElementById('nama-pegawai').innerText = data.nama_penuh;
+            document.getElementById('emel-pegawai').innerText = data.emel;
+
+            if (data.jawatan === 'ADMIN') {
+                document.getElementById('btn-panel-admin').classList.remove('hidden');
+            }
+
             document.getElementById('skrin-login').classList.add('hidden');
             document.getElementById('skrin-dashboard').classList.remove('hidden');
 
             muatSenaraiCalon();
         }
 
+        function tukarTab(tab) {
+            if (tab === 'admin') {
+                document.getElementById('tab-calon').classList.add('hidden');
+                document.getElementById('tab-admin').classList.remove('hidden');
+                document.getElementById('btn-panel-admin').classList.add('hidden');
+                document.getElementById('btn-panel-calon').classList.remove('hidden');
+                muatSenaraiPegawai();
+            } else {
+                document.getElementById('tab-admin').classList.add('hidden');
+                document.getElementById('tab-calon').classList.remove('hidden');
+                document.getElementById('btn-panel-calon').classList.add('hidden');
+                document.getElementById('btn-panel-admin').classList.remove('hidden');
+                muatSenaraiCalon();
+            }
+        }
+
+        // --- FUNGSI ADMIN: URUS AKSES PEGAWAI (@kbs.gov.my & @gmail.com) ---
+        async function muatSenaraiPegawai() {
+            const { data, error } = await db
+                .from('pegawai')
+                .select('*')
+                .order('created_at', { ascending: false });
+
+            if (error) return;
+
+            document.getElementById('jadual-pegawai').innerHTML = data.map(p => {
+                const isGmail = p.emel.toLowerCase().endsWith('@gmail.com');
+                const badgeDomain = isGmail 
+                    ? `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-800">Kebenaran Khas (@gmail.com)</span>`
+                    : `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">Rasmi (@kbs.gov.my)</span>`;
+
+                const butangPadam = p.id !== profilPegawai.id
+                    ? `<button onclick="padamPegawai('${p.id}')" class="text-red-600 hover:underline text-xs font-semibold">Batal Akses</button>`
+                    : `<span class="text-xs text-slate-400">Akaun Anda</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 font-semibold">${p.nama_penuh}</td>
+                        <td class="px-4 py-3 text-slate-600">${p.emel}</td>
+                        <td class="px-4 py-3 font-bold text-blue-800">${p.jawatan}</td>
+                        <td class="px-4 py-3">${badgeDomain}</td>
+                        <td class="px-4 py-3 text-right">${butangPadam}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function tambahPegawai() {
+            const nama = document.getElementById('peg-nama').value.trim().toUpperCase();
+            const emel = document.getElementById('peg-emel').value.trim().toLowerCase();
+            const jawatan = document.getElementById('peg-jawatan').value;
+
+            if (!nama || !emel) {
+                alert('Sila lengkapkan nama dan e-mel pegawai.');
+                return;
+            }
+
+            if (!emel.endsWith('@kbs.gov.my') && !emel.endsWith('@gmail.com')) {
+                alert('Hanya e-mel @kbs.gov.my atau @gmail.com dibenarkan.');
+                return;
+            }
+
+            const { error } = await db
+                .from('pegawai')
+                .upsert([{ nama_penuh: nama, emel: emel, jawatan: jawatan, aktif: true }], { onConflict: 'emel' });
+
+            if (error) {
+                alert('Gagal menyimpan: ' + error.message);
+                return;
+            }
+
+            document.getElementById('peg-nama').value = '';
+            document.getElementById('peg-emel').value = '';
+            muatSenaraiPegawai();
+        }
+
+        async function padamPegawai(id) {
+            if (!confirm('Batalkan kebenaran akses pegawai ini?')) return;
+            const { error } = await db.from('pegawai').delete().eq('id', id);
+            if (error) {
+                alert('Gagal memadam (mungkin pegawai sudah mempunyai rekod pengesahan): ' + error.message);
+                return;
+            }
+            muatSenaraiPegawai();
+        }
+
+        // --- FUNGSI PP & PPD: SENARAI & PENGESAHAN CALON ---
         async function muatSenaraiCalon() {
             const { data, error } = await db
                 .from('rekod_calon')
                 .select('*')
                 .order('tarikh_ujian', { ascending: false });
 
-            if (error) {
-                alert('Ralat memuatkan senarai calon.');
-                return;
-            }
+            if (error) return;
 
-            // Kira statistik
             const lulus = data.filter(r => r.keputusan === 'LULUS').length;
             const gagal = data.length - lulus;
             const tungguPP = data.filter(r => r.status === 'SELESAI').length;
             const siapPPD = data.filter(r => r.status === 'DISAHKAN_PPD').length;
 
             document.getElementById('stat-jumlah').innerText = data.length;
-            document.getElementById('stat-lulus').innerText = `${lulus} /${gagal}`;
+            document.getElementById('stat-lulus').innerText = `${lulus} / ${gagal}`;
             document.getElementById('stat-pp').innerText = tungguPP;
             document.getElementById('stat-ppd').innerText = siapPPD;
 
@@ -190,7 +344,6 @@
                 if (r.status === 'DISAHKAN_PP') badgeStatus = `<span class="px-2 py-1 rounded text-xs font-semibold bg-blue-100 text-blue-800">Menunggu PPD</span>`;
                 if (r.status === 'DISAHKAN_PPD') badgeStatus = `<span class="px-2 py-1 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">✓ Lengkap PP & PPD</span>`;
 
-                // Kawal butang mengikut jawatan
                 let butangSahkan = '';
                 if ((profilPegawai.jawatan === 'PP' || profilPegawai.jawatan === 'ADMIN') && r.status === 'SELESAI') {
                     butangSahkan = `<button onclick="sahkanPP('${r.id}')" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Sahkan (PP)</button>`;
@@ -199,7 +352,7 @@
                     butangSahkan = `<button onclick="sahkanPPD('${r.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Sahkan (PPD)</button>`;
                 }
 
-                const inputUlasan = (profilPegawai.jawatan === 'PP' && r.status === 'SELESAI')
+                const inputUlasan = ((profilPegawai.jawatan === 'PP' || profilPegawai.jawatan === 'ADMIN') && r.status === 'SELESAI')
                     ? `<input type="text" id="ulasan_${r.id}" value="${r.ulasan_pp || (r.keputusan === 'LULUS' ? 'TERAMPIL' : 'ULANG NILAI')}" class="border rounded px-2 py-1 text-xs w-40 uppercase">`
                     : `<span class="text-xs text-slate-600">${r.ulasan_pp || '-'}</span>`;
 
