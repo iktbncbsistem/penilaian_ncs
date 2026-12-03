@@ -89,51 +89,125 @@
         </div>
 
         <!-- ========================================================= -->
-        <!-- SKRIN 2: PORTAL PELAJAR (PILIH SEMESTER & PENDAFTARAN)     -->
+        <!-- SKRIN 1B: PENGAKTIFAN AKAUN PELAJAR SAS (SEKALI SAHAJA)   -->
+        <!-- ========================================================= -->
+        <div id="skrin-aktifkan-akaun" class="hidden max-w-lg mx-auto my-8">
+            <div class="bg-white rounded-2xl shadow-md p-6 sm:p-8 border border-slate-200 space-y-5">
+                <div class="border-b pb-3">
+                    <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-blue-100 text-blue-800 mb-2">Pengaktifan Kali Pertama</span>
+                    <h2 class="text-lg font-bold">Pautkan Akaun Pelajar IKTBN Chembong</h2>
+                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                        Masukkan No. Kad Pengenalan anda untuk mengesahkan status pelajar aktif dan memautkannya dengan e-mel Google <strong id="papar-emel-ikat" class="text-slate-800"></strong>. Langkah ini hanya perlu dibuat <strong>sekali sahaja</strong> sepanjang pengajian.
+                    </p>
+                </div>
+
+                <div id="ralat-aktifkan-akaun" class="hidden p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed"></div>
+
+                <!-- Langkah A: Input No. KP -->
+                <div id="borang-semak-kp" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">No. Kad Pengenalan (Tanpa Sengkang '-')</label>
+                        <input type="text" id="input-kp-aktif" maxlength="14" placeholder="Contoh: 070814100507"
+                            class="w-full border rounded-xl px-4 py-3 text-base font-mono tracking-wider focus:ring-2 focus:ring-blue-600 focus:outline-none">
+                    </div>
+                    <button type="button" id="btn-semak-kp" onclick="semakIdentitiElaun()"
+                        class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-3.5 rounded-xl shadow transition text-sm">
+                        Semak Rekod Pelajar Aktif →
+                    </button>
+                </div>
+
+                <!-- Langkah B: Pratonton Pengesahan Identiti Rasmi -->
+                <div id="kotak-sah-identiti" class="hidden space-y-4">
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-2">
+                        <p class="text-xs font-bold text-emerald-800 uppercase">✓ Rekod Pelajar Aktif Ditemui — Sila Sahkan:</p>
+                        <div class="text-sm space-y-1 text-slate-800">
+                            <p><span class="text-slate-500 text-xs">Nama Penuh:</span><br><strong id="sah-nama" class="text-base"></strong></p>
+                            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-emerald-200/70 text-xs">
+                                <div><span class="text-slate-500 block">No. KP</span><strong id="sah-kp" class="font-mono"></strong></div>
+                                <div><span class="text-slate-500 block">Kursus / Batch</span><strong id="sah-kursus"></strong></div>
+                                <div><span class="text-slate-500 block">Semester</span><strong id="sah-sem"></strong></div>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+                        ⚠️ Pastikan maklumat di atas adalah milik anda. Selepas disahkan, No. KP ini akan dikunci kepada e-mel Google anda.
+                    </p>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="ulangSemakKp()"
+                            class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-4 py-3 rounded-xl">
+                            ← Semak Semula
+                        </button>
+                        <button type="button" id="btn-ikat-akaun" onclick="sahkanDanIkatAkaun()"
+                            class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm px-4 py-3 rounded-xl shadow transition">
+                            ✓ Ya, Ini Saya — Aktifkan Akaun
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- SKRIN 2: PORTAL PELAJAR (PROFIL DISAHKAN & KOD PIN SESI)   -->
         <!-- ========================================================= -->
         <div id="skrin-pelajar-daftar" class="hidden max-w-2xl mx-auto">
             <div class="bg-white rounded-2xl shadow-sm p-6 space-y-5">
-                <div class="border-b pb-3">
-                    <h2 class="text-lg font-bold">Pendaftaran Calon Peperiksaan</h2>
-                    <p class="text-xs text-slate-500">Pilih semester pengajian anda dan lengkapkan butiran diri mengikut Kad Pengenalan.</p>
+                <div class="border-b pb-3 flex flex-wrap justify-between items-center gap-2">
+                    <div>
+                        <h2 class="text-lg font-bold">Kemasukan Dewan Peperiksaan</h2>
+                        <p class="text-xs text-slate-500">Identiti anda telah disahkan daripada pangkalan data rasmi IKTBN Chembong.</p>
+                    </div>
+                    <span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">✓ Pelajar Aktif Disahkan</span>
                 </div>
 
-                <!-- Pilihan Semester 1 - 5 -->
+                <!-- Kad Maklumat Rasmi Pelajar (Dikunci Automatik - Tiada Risiko Salah Taip) -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                    <div class="grid sm:grid-cols-3 gap-3 text-sm">
+                        <div class="sm:col-span-2">
+                            <p class="text-[11px] font-semibold text-slate-500 uppercase">Nama Rasmi Calon</p>
+                            <p id="papar-profil-nama" class="font-bold text-slate-900 mt-0.5"></p>
+                        </div>
+                        <div>
+                            <p class="text-[11px] font-semibold text-slate-500 uppercase">No. Kad Pengenalan</p>
+                            <p id="papar-profil-kp" class="font-mono font-bold text-slate-900 mt-0.5"></p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2 mt-3 pt-3 border-t border-slate-200/80 text-xs">
+                        <span class="bg-blue-50 text-blue-800 font-bold px-2.5 py-1 rounded-lg">Kursus: <span id="papar-profil-kursus">-</span></span>
+                        <span class="bg-indigo-50 text-indigo-800 font-bold px-2.5 py-1 rounded-lg">Batch: <span id="papar-profil-batch">-</span></span>
+                        <span class="bg-slate-200 text-slate-800 font-bold px-2.5 py-1 rounded-lg">Semester Semasa: <span id="papar-profil-sem">-</span></span>
+                    </div>
+                    <!-- Input tersembunyi untuk keserasian fungsi peperiksaan -->
+                    <input type="hidden" id="input-nama">
+                    <input type="hidden" id="input-kp">
+                </div>
+
+                <!-- Pilihan Semester 1 - 5 (Auto-pilih ikut semester semasa pelajar) -->
                 <div>
-                    <label class="block text-sm font-semibold mb-2">1. Pilih Semester Pengajian</label>
+                    <div class="flex justify-between items-baseline mb-2">
+                        <label class="block text-sm font-semibold">1. Semester Kertas Penilaian</label>
+                        <span class="text-[11px] text-slate-400">Dipilih automatik ikut semester semasa (boleh tukar jika Ulang Nilai)</span>
+                    </div>
                     <div class="grid grid-cols-2 sm:grid-cols-5 gap-2" id="butang-semester">
-                        <button type="button" onclick="pilihSemester(1)" id="sem-1" class="btn-sem border rounded-xl py-2.5 px-2 text-xs font-bold hover:border-blue-600">SEM 1<br><span class="font-normal text-[10px] text-slate-500">Sijil</span></button>
-                        <button type="button" onclick="pilihSemester(2)" id="sem-2" class="btn-sem border rounded-xl py-2.5 px-2 text-xs font-bold hover:border-blue-600">SEM 2<br><span class="font-normal text-[10px] text-slate-500">Sijil</span></button>
-                        <button type="button" onclick="pilihSemester(3)" id="sem-3" class="btn-sem border rounded-xl py-2.5 px-2 text-xs font-bold hover:border-blue-600">SEM 3<br><span class="font-normal text-[10px] text-slate-500">Sijil</span></button>
-                        <button type="button" onclick="pilihSemester(4)" id="sem-4" class="btn-sem border rounded-xl py-2.5 px-2 text-xs font-bold hover:border-blue-600">SEM 4<br><span class="font-normal text-[10px] text-slate-500">Sijil</span></button>
-                        <button type="button" onclick="pilihSemester(5)" id="sem-5" class="btn-sem border rounded-xl py-2.5 px-2 text-xs font-bold hover:border-blue-600 col-span-2 sm:col-span-1">SEM 5<br><span class="font-normal text-[10px] text-slate-500">Diploma</span></button>
+                        <button type="button" onclick="pilihSemester(1)" id="sem-1" class="btn-sem border rounded-xl py-2.5 px-2 text-xs font-bold hover:border-blue-600">SEM 1<br><span class="font-normal text-[10px] opacity-75">Sijil</span></button>
+                        <button type="button" onclick="pilihSemester(2)" id="sem-2" class="btn-sem border rounded-xl py-2.5 px-2 text-xs font-bold hover:border-blue-600">SEM 2<br><span class="font-normal text-[10px] opacity-75">Sijil</span></button>
+                        <button type="button" onclick="pilihSemester(3)" id="sem-3" class="btn-sem border rounded-xl py-2.5 px-2 text-xs font-bold hover:border-blue-600">SEM 3<br><span class="font-normal text-[10px] opacity-75">Sijil</span></button>
+                        <button type="button" onclick="pilihSemester(4)" id="sem-4" class="btn-sem border rounded-xl py-2.5 px-2 text-xs font-bold hover:border-blue-600">SEM 4<br><span class="font-normal text-[10px] opacity-75">Sijil</span></button>
+                        <button type="button" onclick="pilihSemester(5)" id="sem-5" class="btn-sem border rounded-xl py-2.5 px-2 text-xs font-bold hover:border-blue-600 col-span-2 sm:col-span-1">SEM 5<br><span class="font-normal text-[10px] opacity-75">Diploma</span></button>
                     </div>
                 </div>
 
                 <!-- Pilihan Kertas Aktif Mengikut Semester -->
                 <div>
-                    <label class="block text-sm font-semibold mb-1">2. Kertas Penilaian Dibuka</label>
+                    <label class="block text-sm font-semibold mb-1">2. Pilih Kertas Penilaian Dibuka</label>
                     <select id="pilihan-kertas" onchange="kemaskiniInfoKertas()" class="w-full border rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-600">
                         <option value="">-- Sila pilih semester dahulu --</option>
                     </select>
                 </div>
 
-                <!-- Maklumat Calon -->
-                <div class="grid sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-sm font-semibold mb-1">Nama Penuh (Huruf Besar)</label>
-                        <input type="text" id="input-nama" placeholder="MUHAMMAD ALI BIN ABU" class="w-full border rounded-xl px-3.5 py-2.5 text-sm uppercase focus:ring-2 focus:ring-blue-600 focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-semibold mb-1">No. Kad Pengenalan</label>
-                        <input type="text" id="input-kp" placeholder="050318-10-1353" class="w-full border rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none">
-                    </div>
-                </div>
-
-                <!-- Kod PIN Sesi (Jika disetkan oleh CPKK/PP) -->
+                <!-- Kod PIN Sesi (Jika disetkan oleh CPKK) -->
                 <div id="ruang-pin" class="hidden">
-                    <label class="block text-sm font-semibold mb-1 text-amber-800">🔑 Kod PIN Bilik Peperiksaan</label>
-                    <input type="text" id="input-pin" placeholder="Masukkan PIN daripada Pengawas / PP" class="w-full border-2 border-amber-300 bg-amber-50 rounded-xl px-3.5 py-2 text-sm font-mono uppercase">
+                    <label class="block text-sm font-semibold mb-1 text-amber-800">🔑 3. Kod PIN Sesi Peperiksaan</label>
+                    <input type="text" id="input-pin" placeholder="Masukkan Kod PIN daripada Pengawas / PP" class="w-full border-2 border-amber-300 bg-amber-50 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold uppercase tracking-widest focus:outline-none focus:border-amber-500">
                 </div>
 
                 <!-- Kotak Peraturan Anti-AI -->
@@ -147,7 +221,7 @@
                     </ul>
                 </div>
 
-                <button onclick="mulaUjian()" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-3.5 rounded-xl shadow transition">
+                <button id="btn-mula-ujian" onclick="mulaUjian()" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-3.5 rounded-xl shadow transition">
                     Masuk Mod Skrin Penuh &amp; Mula Penilaian
                 </button>
             </div>
@@ -218,14 +292,19 @@
                     </button>
                     
                     <button onclick="tukarTabPegawai('kertas')" id="tab-btn-kertas" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2 rounded-lg">
-                        📚 Tetapan Kertas &amp; Semester
+                        📚 Tetapan Kertas &amp; PIN
                     </button>
                     
                     <button onclick="tukarTabPegawai('akses')" id="tab-btn-akses" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2 rounded-lg">
                         👥 Urus Pegawai &amp; PPL
-                        </button>
-                        <button onclick="bukaModalTandatangan()" id="tab-btn-tt" class="hidden bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold px-4 py-2 rounded-lg">
-                      ✍️ Tandatangan Saya
+                    </button>
+
+                    <button onclick="tukarTabPegawai('pelajar')" id="tab-btn-pelajar" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2 rounded-lg">
+                        🎓 Akaun Pelajar
+                    </button>
+
+                    <button onclick="bukaModalTandatangan()" id="tab-btn-tt" class="hidden bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold px-4 py-2 rounded-lg">
+                        ✍️ Tandatangan Saya
                     </button>
               
                     <button onclick="muatSenaraiCalon()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg">
@@ -236,7 +315,7 @@
 
             <!-- SUB-TAB A: REKOD PENILAIAN CALON -->
             <div id="panel-calon" class="space-y-5">
-                <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <div class="grid grid-cols-2 md:grid-cols-6 gap-4">
                     <div class="bg-white p-4 rounded-xl shadow-sm">
                         <p class="text-xs text-slate-500">Jumlah Calon</p>
                         <p id="stat-jumlah" class="text-2xl font-bold">0</p>
@@ -253,7 +332,7 @@
                         <p class="text-xs text-slate-500">Disahkan PPD</p>
                         <p id="stat-ppd" class="text-2xl font-bold text-blue-700">0</p>
                     </div>
-                    <div class="bg-white p-4 rounded-xl shadow-sm col-span-2 md:col-span-1">
+                    <div class="bg-white p-4 rounded-xl shadow-sm">
                         <label class="block text-xs text-slate-500 mb-1">Tapis Semester</label>
                         <select id="tapis-semester" onchange="muatSenaraiCalon()" class="w-full border rounded-lg px-2 py-1.5 text-xs font-bold">
                             <option value="SEMUA">Semua Semester</option>
@@ -264,6 +343,12 @@
                             <option value="5">Semester 5 (Diploma)</option>
                         </select>
                     </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm">
+                        <label class="block text-xs text-slate-500 mb-1">Tapis Kursus</label>
+                        <select id="tapis-kursus" onchange="muatSenaraiCalon()" class="w-full border rounded-lg px-2 py-1.5 text-xs font-bold">
+                            <option value="SEMUA">Semua Kursus</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
@@ -271,7 +356,7 @@
                         <table class="w-full text-sm text-left">
                             <thead class="bg-slate-50 text-slate-600 uppercase text-xs border-b">
                                 <tr>
-                                    <th class="px-4 py-3">Calon &amp; Semester</th>
+                                    <th class="px-4 py-3">Calon, Kursus &amp; Semester</th>
                                     <th class="px-4 py-3">Markah &amp; Integriti</th>
                                     <th class="px-4 py-3">Status Pengesahan</th>
                                     <th class="px-4 py-3">Ulasan PP</th>
@@ -285,10 +370,10 @@
                 </div>
             </div>
 
-            <!-- SUB-TAB B: TETAPAN KERTAS, SEMESTER & MASA KESELURUHAN (KHAS CPKK) -->
+            <!-- SUB-TAB B: TETAPAN KERTAS, SEMESTER, MASA & PIN SESI (KHAS CPKK) -->
             <div id="panel-kertas" class="hidden bg-white rounded-2xl shadow-sm p-6">
-                <h3 class="font-bold text-base mb-1">Tetapan Kertas Penilaian, Semester &amp; Tempoh Masa</h3>
-                <p class="text-xs text-slate-500 mb-4">Tetapkan semester (1–5), tempoh masa keseluruhan menjawab (minit), serta Kod PIN bilik peperiksaan (biarkan kosong jika tiada PIN).</p>
+                <h3 class="font-bold text-base mb-1">Tetapan Kertas Penilaian, Semester &amp; Kod PIN Sesi</h3>
+                <p class="text-xs text-slate-500 mb-4">Tetapkan semester (1–5), tempoh masa menjawab (minit), serta Kod PIN Sesi bilik peperiksaan. Sebaik sahaja PIN ditukar atau kertas dinyahaktif, akses dari luar dewan akan tertutup serta-merta.</p>
                 <div id="senarai-tetapan-kertas" class="space-y-3"></div>
             </div>
 
@@ -336,85 +421,123 @@
                 </div>
             </div>
 
+            <!-- SUB-TAB D: PENGURUSAN AKAUN PELAJAR & RESET E-MEL (KHAS CPKK) -->
+            <div id="panel-pelajar" class="hidden space-y-4">
+                <div class="bg-white rounded-2xl shadow-sm p-6">
+                    <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                        <div>
+                            <h3 class="font-bold text-base">Senarai Akaun Pelajar SAS (<span id="kiraan-akaun-pelajar">0</span> Berdaftar)</h3>
+                            <p class="text-xs text-slate-500">Setiap No. KP dikunci pada satu e-mel Google. Klik <strong>Reset E-mel</strong> jika pelajar bertukar telefon atau terlupa akaun Gmail asal.</p>
+                        </div>
+                        <input type="text" id="cari-akaun-pelajar" oninput="tapisJadualAkaunPelajar()" placeholder="Cari Nama, No. KP, Kursus atau E-mel..."
+                            class="border rounded-xl px-3.5 py-2 text-xs w-full sm:w-72 focus:ring-2 focus:ring-blue-600 focus:outline-none">
+                    </div>
+
+                    <div class="overflow-x-auto border rounded-xl">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-xs uppercase text-slate-600 border-b">
+                                <tr>
+                                    <th class="px-4 py-3">Nama Pelajar &amp; No. KP</th>
+                                    <th class="px-4 py-3">Kursus / Batch / Sem</th>
+                                    <th class="px-4 py-3">E-mel Google Terpaut</th>
+                                    <th class="px-4 py-3 text-right">Tindakan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="jadual-akaun-pelajar" class="divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
         </div>
     </div>
-<!-- MODAL PAD TANDATANGAN DIGITAL (PP & PPD) -->
-<div id="modal-tt" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
-        <div class="flex justify-between items-center mb-3">
-            <h3 class="font-bold text-base">✍️ Tandatangan Digital Rasmi</h3>
-            <button onclick="tutupModalTandatangan()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+
+    <!-- MODAL PAD TANDATANGAN DIGITAL (PP & PPD) -->
+    <div id="modal-tt" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="font-bold text-base">✍️ Tandatangan Digital Rasmi</h3>
+                <button onclick="tutupModalTandatangan()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">Lukis tandatangan anda di dalam kotak di bawah (boleh guna tetikus atau jari di skrin telefon). Ia akan dipaparkan pada cetakan PDF JPK.</p>
+
+            <div id="pratonton-tt-lama" class="hidden mb-3 p-2 bg-slate-50 border rounded-xl text-center">
+                <p class="text-[11px] text-slate-500 mb-1">Tandatangan semasa yang disimpan:</p>
+                <img id="imej-tt-lama" src="" class="h-14 mx-auto object-contain">
+            </div>
+
+            <canvas id="kanvas-tt" width="380" height="160" class="w-full border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 touch-none cursor-crosshair"></canvas>
+
+            <div class="flex justify-between gap-2 mt-4">
+                <button type="button" onclick="padamKanvasTT()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2.5 rounded-xl">
+                    Padam / Ulang
+                </button>
+                <button type="button" onclick="simpanTandatangan()" id="btn-simpan-tt" class="flex-1 bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl">
+                    Simpan Tandatangan
+                </button>
+            </div>
         </div>
-        <p class="text-xs text-slate-500 mb-3">Lukis tandatangan anda di dalam kotak di bawah (boleh guna tetikus atau jari di skrin telefon). Ia akan dipaparkan pada cetakan PDF JPK.</p>
+    </div>
 
-        <div id="pratonton-tt-lama" class="hidden mb-3 p-2 bg-slate-50 border rounded-xl text-center">
-            <p class="text-[11px] text-slate-500 mb-1">Tandatangan semasa yang disimpan:</p>
-            <img id="imej-tt-lama" src="" class="h-14 mx-auto object-contain">
-        </div>
-
-        <canvas id="kanvas-tt" width="380" height="160" class="w-full border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 touch-none cursor-crosshair"></canvas>
-
-        <div class="flex justify-between gap-2 mt-4">
-            <button type="button" onclick="padamKanvasTT()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2.5 rounded-xl">
-                Padam / Ulang
+    <!-- SKRIN SEMAKAN JAWAPAN BERANTAI (PAPARAN PENUH) -->
+    <div id="modal-semak" class="hidden max-w-4xl mx-auto pb-10 px-4">
+        <!-- Bar Atas Melekat (Sticky) -->
+        <div class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 mb-5 sticky top-2 z-30 shadow-lg flex flex-wrap justify-between items-center gap-3">
+            <div>
+                <p id="semak-baki-giliran" class="text-[11px] font-bold text-amber-300 uppercase tracking-wide"></p>
+                <h3 id="semak-nama-calon" class="font-bold text-base sm:text-xl leading-tight"></h3>
+                <p id="semak-info-calon" class="text-xs text-slate-300 mt-0.5"></p>
+            </div>
+            <button onclick="tutupModalSemak()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">
+                ← Kembali ke Senarai
             </button>
-            <button type="button" onclick="simpanTandatangan()" id="btn-simpan-tt" class="flex-1 bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl">
-                Simpan Tandatangan
-            </button>
-        </div>
-    </div>
-</div>
-
-<!-- SKRIN SEMAKAN JAWAPAN BERANTAI (PAPARAN PENUH) -->
-<div id="modal-semak" class="hidden max-w-4xl mx-auto pb-10">
-    <!-- Bar Atas Melekat (Sticky) -->
-    <div class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 mb-5 sticky top-2 z-30 shadow-lg flex flex-wrap justify-between items-center gap-3">
-        <div>
-            <p id="semak-baki-giliran" class="text-[11px] font-bold text-amber-300 uppercase tracking-wide"></p>
-            <h3 id="semak-nama-calon" class="font-bold text-base sm:text-xl leading-tight"></h3>
-            <p id="semak-info-calon" class="text-xs text-slate-300 mt-0.5"></p>
-        </div>
-        <button onclick="tutupModalSemak()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">
-            ← Kembali ke Senarai
-        </button>
-    </div>
-
-    <!-- Senarai Jawapan (Tatal Halaman Biasa) -->
-    <div id="kotak-scroll-semak" class="space-y-3 mb-6">
-        <p class="text-center text-sm text-slate-400 py-10">Memuatkan kertas jawapan calon...</p>
-    </div>
-
-    <!-- Bahagian Pengesahan & Auto-Next di Bawah -->
-    <div class="bg-white border-2 border-slate-200 rounded-2xl shadow-md p-5 space-y-4">
-        <div id="ruang-catatan-modal" class="hidden flex flex-wrap items-center gap-2">
-            <label class="text-xs font-bold text-slate-600">Catatan / Ulasan PP:</label>
-            <input type="text" id="input-ulasan-modal" class="flex-1 border rounded-lg px-3 py-2 text-xs font-bold uppercase bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none">
         </div>
 
-        <div class="flex flex-wrap justify-between items-center gap-3">
-            <p id="status-scroll-semak" class="text-xs font-bold text-amber-600">
-                ⬇️ Sila tatal (scroll) hingga soalan terakhir untuk membuka kunci tandatangan.
-            </p>
-            <button type="button" id="btn-sahkan-modal" onclick="sahkanDanSeterusnya()" disabled
-                class="w-full sm:w-auto bg-slate-300 text-slate-500 font-bold text-xs px-6 py-3.5 rounded-xl cursor-not-allowed transition">
-                🔒 Sahkan &amp; Tandatangan
-            </button>
+        <!-- Senarai Jawapan (Tatal Halaman Biasa) -->
+        <div id="kotak-scroll-semak" class="space-y-3 mb-6">
+            <p class="text-center text-sm text-slate-400 py-10">Memuatkan kertas jawapan calon...</p>
+        </div>
+
+        <!-- Bahagian Pengesahan & Auto-Next di Bawah -->
+        <div class="bg-white border-2 border-slate-200 rounded-2xl shadow-md p-5 space-y-4">
+            <div id="ruang-catatan-modal" class="hidden flex flex-wrap items-center gap-2">
+                <label class="text-xs font-bold text-slate-600">Catatan / Ulasan PP:</label>
+                <input type="text" id="input-ulasan-modal" class="flex-1 border rounded-lg px-3 py-2 text-xs font-bold uppercase bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none">
+            </div>
+
+            <div class="flex flex-wrap justify-between items-center gap-3">
+                <p id="status-scroll-semak" class="text-xs font-bold text-amber-600">
+                    ⬇️ Sila tatal (scroll) hingga soalan terakhir untuk membuka kunci tandatangan.
+                </p>
+                <button type="button" id="btn-sahkan-modal" onclick="sahkanDanSeterusnya()" disabled
+                    class="w-full sm:w-auto bg-slate-300 text-slate-500 font-bold text-xs px-6 py-3.5 rounded-xl cursor-not-allowed transition">
+                    🔒 Sahkan &amp; Tandatangan
+                </button>
+            </div>
         </div>
     </div>
-</div>
-</div>
     
     <script>
-        // --- KONFIGURASI SUPABASE ---
+        // --- 1. KONFIGURASI SUPABASE UTAMA (SAS) ---
         const SUPABASE_URL = 'https://aigndndoujdcngtwsusg.supabase.co';
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFpZ25kbmRvdWpkY25ndHdzdXNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMDQzNDQsImV4cCI6MjExMTY4MDM0NH0.3MOuRJtgepgDS8WeQid1PD5QpX0ETZobP-sPWexvlGo';
         const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+        // --- 2. KONFIGURASI SUPABASE KEHADIRAN & ELAUN (RUJUKAN RPC PELAJAR AKTIF SAHAJA) ---
+        const ELAUN_SUPABASE_URL = 'https://roupbsxqjhurtpacrnxy.supabase.co';
+        const ELAUN_SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJvdXBic3hxamh1cnRwYWNybnh5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU4NDc0OTAsImV4cCI6MjEwMTQyMzQ5MH0.sQFHeknxoNDO-iXpT99yTLiomPsXR4tq5uLwTD7Pr_o';
+        const dbElaun = supabase.createClient(ELAUN_SUPABASE_URL, ELAUN_SUPABASE_KEY, {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+        });
+
         // Pembolehubah Global
         let penggunaSemasa = null;
         let profilPegawai = null;
+        let profilPelajar = null;
+        let dataSemakanSementara = null;
         let semuaKertasAktif = [];
         let kertasDipilih = null;
+        let senaraiAkaunPelajarCache = [];
 
         // Pembolehubah Peperiksaan Pelajar & Anti-Curang
         let senaraiSoalanUjian = [];
@@ -422,6 +545,24 @@
         let ujianSedangBerjalan = false;
         let kiraanTukarSkrin = 0;
         let masaTerakhirAmaran = 0;
+
+        // Pembantu Format No. KP & Privasi E-mel
+        function bersihkanKp(kp) {
+            return (kp || '').replace(/[^0-9]/g, '');
+        }
+
+        function formatKpSengkang(kp12) {
+            const b = bersihkanKp(kp12);
+            if (b.length !== 12) return b;
+            return `${b.slice(0, 6)}-${b.slice(6, 8)}-${b.slice(8)}`;
+        }
+
+        function sembunyiEmel(emel) {
+            if (!emel || !emel.includes('@')) return '***';
+            const [nama, domain] = emel.split('@');
+            if (nama.length <= 3) return nama[0] + '***@' + domain;
+            return nama.slice(0, 2) + '***' + nama.slice(-2) + '@' + domain;
+        }
 
         // =========================================================
         // 1. AUTENTIKASI & PENGASINGAN PERANAN AUTOMATIK (RBAC)
@@ -469,7 +610,7 @@
                 document.getElementById('nama-pegawai-dash').innerText = peg.nama_penuh;
 
                 const petaDeskripsi = {
-                    'CPKK': 'Pentadbir Kualiti (CPKK) — Kawalan Akses Pegawai, Semester & Pemantauan Integriti',
+                    'CPKK': 'Pentadbir Kualiti (CPKK) — Kawalan Akses Pegawai, Akaun Pelajar, PIN Sesi & Pemantauan Integriti',
                     'PP': 'Pegawai Penilai (PP) — Semakan Markah, Ulasan & Pengesahan Pertama',
                     'PPD': 'Pegawai Pengesah Dalaman (PPD) — Pengesahan Kedua Kertas Penilaian',
                     'PPL': 'Pegawai Pengesah Luaran (PPL JPK) — Mod Semakan Verifikasi & Maklum Balas Sistem'
@@ -479,10 +620,11 @@
                 if (peg.jawatan === 'CPKK') {
                     document.getElementById('tab-btn-kertas').classList.remove('hidden');
                     document.getElementById('tab-btn-akses').classList.remove('hidden');
+                    document.getElementById('tab-btn-pelajar').classList.remove('hidden');
                 }
 
                 if (peg.jawatan === 'PP' || peg.jawatan === 'PPD') {
-                   document.getElementById('tab-btn-tt').classList.remove('hidden');
+                    document.getElementById('tab-btn-tt').classList.remove('hidden');
                 }
                 
                 document.getElementById('skrin-pegawai').classList.remove('hidden');
@@ -499,9 +641,199 @@
                 }
 
                 document.getElementById('lencana-peranan').innerText = 'CALON PELAJAR';
-                document.getElementById('skrin-pelajar-daftar').classList.remove('hidden');
-                await muatKertasUntukPelajar();
+                await semakStatusAkaunPelajar(emel);
             }
+        }
+
+        // =========================================================
+        // 1B. PENGURUSAN IDENTITI PELAJAR (INTEGRASI DB ELAUN + SAS)
+        // =========================================================
+        async function semakStatusAkaunPelajar(emel) {
+            const { data: akaunSediaAda } = await db
+                .from('akaun_pelajar')
+                .select('*')
+                .ilike('emel', emel)
+                .maybeSingle();
+
+            if (!akaunSediaAda) {
+                // Kali pertama masuk: minta pelajar pautkan No. KP
+                document.getElementById('papar-emel-ikat').innerText = emel;
+                document.getElementById('skrin-aktifkan-akaun').classList.remove('hidden');
+                return;
+            }
+
+            // Pelajar sudah berdaftar: segerakkan semester/kursus terkini & pastikan masih Aktif dalam DB Elaun
+            const { data: rpcData, error: rpcErr } = await dbElaun.rpc('semak_pelajar_sas', {
+                p_no_kp: bersihkanKp(akaunSediaAda.no_kp)
+            });
+
+            if (!rpcErr) {
+                const terkini = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+                if (!terkini) {
+                    // Tiada lagi dalam senarai pelajar berstatus Aktif
+                    await db.auth.signOut();
+                    document.getElementById('skrin-login').classList.remove('hidden');
+                    document.getElementById('info-pengguna-atas').classList.add('hidden');
+                    const k = document.getElementById('kotak-ralat-login');
+                    k.innerHTML = `⛔ Status pengajian bagi No. KP <strong>${akaunSediaAda.no_kp}</strong> tidak lagi aktif dalam pangkalan data IKTBN Chembong. Sila rujuk CPKK jika terdapat kesilapan.`;
+                    k.classList.remove('hidden');
+                    return;
+                }
+
+                // Kemas kini akaun_pelajar jika semester, kursus atau batch berubah
+                if (
+                    terkini.semester !== akaunSediaAda.semester ||
+                    terkini.kod_kursus !== akaunSediaAda.kod_kursus ||
+                    terkini.sesi_batch !== akaunSediaAda.sesi_batch ||
+                    terkini.nama_penuh !== akaunSediaAda.nama_penuh
+                ) {
+                    await db.from('akaun_pelajar').update({
+                        nama_penuh: terkini.nama_penuh,
+                        kod_kursus: terkini.kod_kursus,
+                        sesi_batch: terkini.sesi_batch,
+                        semester: String(terkini.semester || '1')
+                    }).eq('id', akaunSediaAda.id);
+
+                    akaunSediaAda.nama_penuh = terkini.nama_penuh;
+                    akaunSediaAda.kod_kursus = terkini.kod_kursus;
+                    akaunSediaAda.sesi_batch = terkini.sesi_batch;
+                    akaunSediaAda.semester = String(terkini.semester || '1');
+                }
+            }
+
+            await bukaPortalPelajarDisahkan(akaunSediaAda);
+        }
+
+        async function semakIdentitiElaun() {
+            const ralatEl = document.getElementById('ralat-aktifkan-akaun');
+            ralatEl.classList.add('hidden');
+
+            const kpBersih = bersihkanKp(document.getElementById('input-kp-aktif').value);
+            if (kpBersih.length < 12) {
+                ralatEl.innerText = 'Sila masukkan 12 digit No. Kad Pengenalan yang lengkap.';
+                ralatEl.classList.remove('hidden');
+                return;
+            }
+
+            const btn = document.getElementById('btn-semak-kp');
+            btn.disabled = true;
+            btn.innerText = 'Menyemak pangkalan data pelajar...';
+
+            // 1. Pastikan No. KP belum terikat pada e-mel Google lain
+            const { data: kpSediaAda } = await db
+                .from('akaun_pelajar')
+                .select('emel')
+                .eq('no_kp', kpBersih)
+                .maybeSingle();
+
+            if (kpSediaAda) {
+                btn.disabled = false;
+                btn.innerText = 'Semak Rekod Pelajar Aktif →';
+                ralatEl.innerHTML = `⛔ No. KP <strong>${kpBersih}</strong> telah pun dipautkan kepada akaun Google <strong>${sembunyiEmel(kpSediaAda.emel)}</strong>. Sila log masuk menggunakan e-mel tersebut atau hubungi CPKK untuk <em>Reset E-mel</em>.`;
+                ralatEl.classList.remove('hidden');
+                return;
+            }
+
+            // 2. Semak status aktif & tarik butiran rasmi daripada Supabase Kehadiran/Elaun
+            const { data: rpcData, error: rpcErr } = await dbElaun.rpc('semak_pelajar_sas', {
+                p_no_kp: kpBersih
+            });
+
+            btn.disabled = false;
+            btn.innerText = 'Semak Rekod Pelajar Aktif →';
+
+            if (rpcErr) {
+                ralatEl.innerText = 'Ralat menghubungi pangkalan data pelajar: ' + rpcErr.message;
+                ralatEl.classList.remove('hidden');
+                return;
+            }
+
+            const rekod = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+            if (!rekod) {
+                ralatEl.innerHTML = `⛔ No. KP <strong>${kpBersih}</strong> tidak ditemui dalam senarai <strong>Pelajar Aktif</strong> IKTBN Chembong. Sila pastikan ejaan betul atau rujuk Pengawas / CPKK.`;
+                ralatEl.classList.remove('hidden');
+                return;
+            }
+
+            dataSemakanSementara = {
+                no_kp: bersihkanKp(rekod.no_kp),
+                nama_penuh: (rekod.nama_penuh || '').trim().toUpperCase(),
+                kod_kursus: (rekod.kod_kursus || '-').trim().toUpperCase(),
+                sesi_batch: (rekod.sesi_batch || '-').trim().toUpperCase(),
+                semester: String(rekod.semester || '1').trim()
+            };
+
+            document.getElementById('sah-nama').innerText = dataSemakanSementara.nama_penuh;
+            document.getElementById('sah-kp').innerText = dataSemakanSementara.no_kp;
+            document.getElementById('sah-kursus').innerText = `${dataSemakanSementara.kod_kursus} (${dataSemakanSementara.sesi_batch})`;
+            document.getElementById('sah-sem').innerText = `Semester ${dataSemakanSementara.semester}`;
+
+            document.getElementById('borang-semak-kp').classList.add('hidden');
+            document.getElementById('kotak-sah-identiti').classList.remove('hidden');
+        }
+
+        function ulangSemakKp() {
+            dataSemakanSementara = null;
+            document.getElementById('kotak-sah-identiti').classList.add('hidden');
+            document.getElementById('borang-semak-kp').classList.remove('hidden');
+            document.getElementById('ralat-aktifkan-akaun').classList.add('hidden');
+        }
+
+        async function sahkanDanIkatAkaun() {
+            if (!dataSemakanSementara || !penggunaSemasa) return;
+
+            const btn = document.getElementById('btn-ikat-akaun');
+            const ralatEl = document.getElementById('ralat-aktifkan-akaun');
+            btn.disabled = true;
+            btn.innerText = 'Mengaktifkan akaun...';
+            ralatEl.classList.add('hidden');
+
+            const dataBaharu = {
+                emel: penggunaSemasa.email.toLowerCase(),
+                no_kp: dataSemakanSementara.no_kp,
+                nama_penuh: dataSemakanSementara.nama_penuh,
+                kod_kursus: dataSemakanSementara.kod_kursus,
+                sesi_batch: dataSemakanSementara.sesi_batch,
+                semester: dataSemakanSementara.semester
+            };
+
+            const { data: akaun, error } = await db
+                .from('akaun_pelajar')
+                .insert([dataBaharu])
+                .select()
+                .single();
+
+            btn.disabled = false;
+            btn.innerText = '✓ Ya, Ini Saya — Aktifkan Akaun';
+
+            if (error) {
+                ralatEl.innerText = 'Gagal mengaktifkan akaun (No. KP atau e-mel mungkin telah berdaftar): ' + error.message;
+                ralatEl.classList.remove('hidden');
+                return;
+            }
+
+            document.getElementById('skrin-aktifkan-akaun').classList.add('hidden');
+            await bukaPortalPelajarDisahkan(akaun);
+        }
+
+        async function bukaPortalPelajarDisahkan(akaun) {
+            profilPelajar = akaun;
+
+            document.getElementById('papar-profil-nama').innerText = akaun.nama_penuh;
+            document.getElementById('papar-profil-kp').innerText = akaun.no_kp;
+            document.getElementById('papar-profil-kursus').innerText = akaun.kod_kursus || '-';
+            document.getElementById('papar-profil-batch').innerText = akaun.sesi_batch || '-';
+            document.getElementById('papar-profil-sem').innerText = akaun.semester || '1';
+
+            document.getElementById('input-nama').value = akaun.nama_penuh;
+            document.getElementById('input-kp').value = akaun.no_kp;
+
+            document.getElementById('skrin-pelajar-daftar').classList.remove('hidden');
+            await muatKertasUntukPelajar();
+
+            // Pilih automatik butang semester mengikut semester rasmi pelajar (1 - 5)
+            const semPelajar = Math.min(Math.max(parseInt(akaun.semester) || 1, 1), 5);
+            pilihSemester(semPelajar);
         }
 
         // =========================================================
@@ -521,9 +853,11 @@
                 b.classList.remove('bg-blue-800', 'text-white', 'border-blue-800');
             });
             const btnAktif = document.getElementById(`sem-${sem}`);
-            btnAktif.classList.add('bg-blue-800', 'text-white', 'border-blue-800');
+            if (btnAktif) {
+                btnAktif.classList.add('bg-blue-800', 'text-white', 'border-blue-800');
+            }
 
-            const kertasSem = semuaKertasAktif.filter(k => (k.semester || 1) === sem);
+            const kertasSem = semuaKertasAktif.filter(k => parseInt(k.semester || 1) === parseInt(sem));
             const sel = document.getElementById('pilihan-kertas');
 
             if (!kertasSem.length) {
@@ -561,7 +895,6 @@
             return s;
         }
 
-        // Hilangkan kotak merah sebaik sahaja pelajar menanda jawapan & kemas kini kiraan dijawab
         function tandakanJawapan(soalanId) {
             const kad = document.getElementById(`kad_soalan_${soalanId}`);
             const ralat = document.getElementById(`ralat_soalan_${soalanId}`);
@@ -586,30 +919,81 @@
         }
 
         async function mulaUjian() {
-            if (!kertasDipilih) {
+            if (!kertasDipilih || !profilPelajar) {
                 alert('Sila pilih Semester dan Kertas Penilaian yang aktif terlebih dahulu.');
                 return;
             }
 
-            const nama = document.getElementById('input-nama').value.trim().toUpperCase();
-            const kp = document.getElementById('input-kp').value.trim();
-            if (!nama || !kp) {
-                alert('Sila lengkapkan Nama Penuh dan No. Kad Pengenalan.');
+            const nama = profilPelajar.nama_penuh;
+            const kpBersih = bersihkanKp(profilPelajar.no_kp);
+            const kpSengkang = formatKpSengkang(kpBersih);
+
+            const btnMula = document.getElementById('btn-mula-ujian');
+            btnMula.disabled = true;
+            btnMula.innerText = 'Mengesahkan PIN & kelayakan calon...';
+
+            // 1. Semak status kertas & Kod PIN Sesi secara LIVE daripada pelayan (elak guna PIN lama)
+            const { data: kertasTerkini, error: errKertas } = await db
+                .from('kertas_penilaian')
+                .select('*')
+                .eq('id', kertasDipilih.id)
+                .single();
+
+            if (errKertas || !kertasTerkini || !kertasTerkini.aktif) {
+                btnMula.disabled = false;
+                btnMula.innerText = 'Masuk Mod Skrin Penuh & Mula Penilaian';
+                alert('Kertas penilaian ini telah ditutup oleh pentadbir / PP.');
+                await muatKertasUntukPelajar();
                 return;
             }
 
-            if (kertasDipilih.pin_sesi && kertasDipilih.pin_sesi.trim() !== '') {
+            kertasDipilih = kertasTerkini;
+
+            if (kertasTerkini.pin_sesi && kertasTerkini.pin_sesi.trim() !== '') {
+                document.getElementById('ruang-pin').classList.remove('hidden');
                 const pinInput = document.getElementById('input-pin').value.trim().toUpperCase();
-                if (pinInput !== kertasDipilih.pin_sesi.trim().toUpperCase()) {
-                    alert('Kod PIN Bilik Peperiksaan tidak tepat! Sila dapatkan PIN sah daripada PP.');
+                if (!pinInput || pinInput !== kertasTerkini.pin_sesi.trim().toUpperCase()) {
+                    btnMula.disabled = false;
+                    btnMula.innerText = 'Masuk Mod Skrin Penuh & Mula Penilaian';
+                    alert('Kod PIN Sesi Peperiksaan tidak tepat atau telah ditukar! Sila dapatkan PIN terkini daripada Pengawas / PP.');
                     return;
                 }
             }
 
+            // 2. Sekatan No. KP Pendua (Anti-Cubaan Kedua bagi kertas yang sama)
+            const { data: rekodSediaAda } = await db
+                .from('rekod_calon')
+                .select('id, keputusan, status')
+                .eq('kertas_id', kertasDipilih.id)
+                .or(`no_kp.eq.${kpBersih},no_kp.eq.${kpSengkang}`);
+
+            if (rekodSediaAda && rekodSediaAda.length > 0) {
+                const sudahLulus = rekodSediaAda.some(r => r.keputusan === 'LULUS');
+                const masihMenungguPP = rekodSediaAda.some(r => r.status === 'SELESAI');
+
+                if (sudahLulus) {
+                    btnMula.disabled = false;
+                    btnMula.innerText = 'Masuk Mod Skrin Penuh & Mula Penilaian';
+                    alert('Akses Disekat: Rekod menunjukkan anda telah LULUS kertas penilaian ini.');
+                    return;
+                }
+
+                if (masihMenungguPP) {
+                    btnMula.disabled = false;
+                    btnMula.innerText = 'Masuk Mod Skrin Penuh & Mula Penilaian';
+                    alert('Akses Disekat: Anda telah menghantar jawapan bagi kertas ini dan sedang menunggu semakan Pegawai Penilai (PP). Sila rujuk Pengawas jika berlaku masalah teknikal.');
+                    return;
+                }
+            }
+
+            // 3. Muat soalan kertas penilaian
             const { data: soalanDb, error } = await db
                 .from('soalan')
                 .select('*')
                 .eq('kertas_id', kertasDipilih.id);
+
+            btnMula.disabled = false;
+            btnMula.innerText = 'Masuk Mod Skrin Penuh & Mula Penilaian';
 
             if (error || !soalanDb || !soalanDb.length) {
                 alert('Ralat: Tiada soalan ditemui bagi kertas penilaian ini.');
@@ -660,7 +1044,7 @@
             kiraanTukarSkrin = 0;
             ujianSedangBerjalan = true;
 
-            document.getElementById('papar-calon-ujian').innerText = `${nama} (${kp})`;
+            document.getElementById('papar-calon-ujian').innerText = `${nama} (${kpBersih})`;
             kemaskiniKiraanDijawab();
 
             document.getElementById('skrin-pelajar-daftar').classList.add('hidden');
@@ -682,7 +1066,7 @@
                 const s = baki % 60;
                 elPemasa.innerText = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 
-                if (baki <= 300) { // Merah apabila baki 5 minit terakhir
+                if (baki <= 300) {
                     elPemasa.classList.replace('text-emerald-400', 'text-red-400');
                 } else {
                     elPemasa.classList.replace('text-red-400', 'text-emerald-400');
@@ -700,7 +1084,6 @@
             }, 1000);
         }
 
-        // Semak jika ada soalan tertinggal → kotak merah & auto-scroll ke soalan paling atas yang kosong
         function semakDanHantar() {
             let kadPertamaKosong = null;
 
@@ -810,8 +1193,10 @@
                 .from('rekod_calon')
                 .insert([{
                     kertas_id: kertasDipilih.id,
-                    nama_calon: document.getElementById('input-nama').value.trim().toUpperCase(),
-                    no_kp: document.getElementById('input-kp').value.trim(),
+                    nama_calon: profilPelajar ? profilPelajar.nama_penuh : document.getElementById('input-nama').value.trim().toUpperCase(),
+                    no_kp: profilPelajar ? bersihkanKp(profilPelajar.no_kp) : bersihkanKp(document.getElementById('input-kp').value),
+                    kod_kursus: profilPelajar?.kod_kursus || null,
+                    sesi_batch: profilPelajar?.sesi_batch || null,
                     emel_calon: penggunaSemasa.email.toLowerCase(),
                     markah_betul: betul,
                     jumlah_markah: jumlah,
@@ -860,8 +1245,9 @@
         // 3. FUNGSI PEGAWAI (CPKK, PP, PPD & PPL)
         // =========================================================
         function tukarTabPegawai(tab) {
-            ['calon', 'kertas', 'akses'].forEach(t => {
-                document.getElementById(`panel-${t}`).classList.add('hidden');
+            ['calon', 'kertas', 'akses', 'pelajar'].forEach(t => {
+                const panel = document.getElementById(`panel-${t}`);
+                if (panel) panel.classList.add('hidden');
                 const btn = document.getElementById(`tab-btn-${t}`);
                 if (btn) {
                     btn.classList.remove('bg-blue-800', 'text-white');
@@ -871,12 +1257,15 @@
 
             document.getElementById(`panel-${tab}`).classList.remove('hidden');
             const btnAktif = document.getElementById(`tab-btn-${tab}`);
-            btnAktif.classList.remove('bg-slate-100', 'text-slate-700');
-            btnAktif.classList.add('bg-blue-800', 'text-white');
+            if (btnAktif) {
+                btnAktif.classList.remove('bg-slate-100', 'text-slate-700');
+                btnAktif.classList.add('bg-blue-800', 'text-white');
+            }
 
             if (tab === 'calon') muatSenaraiCalon();
             if (tab === 'kertas') muatTetapanKertas();
             if (tab === 'akses') muatSenaraiPegawai();
+            if (tab === 'pelajar') muatAkaunPelajarCPKK();
         }
 
         async function muatSenaraiCalon() {
@@ -887,15 +1276,24 @@
 
             if (error || !data) return;
 
-            const tapisSem = document.getElementById('tapis-semester').value;
-            let senarai = data;
+            // Bina senarai dinamik pilihan Tapis Kursus
+            const selKursus = document.getElementById('tapis-kursus');
+            const nilaiKursusSemasa = selKursus.value || 'SEMUA';
+            const senaraiKursusUnik = [...new Set(data.map(r => r.kod_kursus).filter(Boolean))].sort();
+            selKursus.innerHTML = `<option value="SEMUA">Semua Kursus</option>` +
+                senaraiKursusUnik.map(k => `<option value="${k}" ${k === nilaiKursusSemasa ? 'selected' : ''}>${k}</option>`).join('');
 
+            const tapisSem = document.getElementById('tapis-semester').value;
+            const tapisKursus = selKursus.value;
+            let senarai = data;
 
             if (tapisSem !== 'SEMUA') {
                 senarai = senarai.filter(r => String(r.kertas_penilaian?.semester || 1) === tapisSem);
             }
+            if (tapisKursus !== 'SEMUA') {
+                senarai = senarai.filter(r => (r.kod_kursus || '') === tapisKursus);
+            }
             senaraiCalonSemasa = senarai;
-
 
             const lulus = senarai.filter(r => r.keputusan === 'LULUS').length;
             document.getElementById('stat-jumlah').innerText = senarai.length;
@@ -911,7 +1309,8 @@
 
             tbody.innerHTML = senarai.map(r => {
                 const tarikh = new Date(r.tarikh_ujian).toLocaleDateString('ms-MY', { day: '2-digit', month: 'short', year: 'numeric' });
-                const semInfo = r.kertas_penilaian ? `Sem ${r.kertas_penilaian.semester} • ${r.kertas_penilaian.kod_unit}` : '-';
+                const infoKursus = r.kod_kursus ? `${r.kod_kursus}${r.sesi_batch ? ' (' + r.sesi_batch + ')' : ''} • ` : '';
+                const semInfo = r.kertas_penilaian ? `${infoKursus}Sem ${r.kertas_penilaian.semester} • ${r.kertas_penilaian.kod_unit}` : infoKursus;
                 const warnaKep = r.keputusan === 'LULUS' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700';
 
                 const amaranSkrin = r.kiraan_tukar_skrin || 0;
@@ -952,14 +1351,14 @@
                     butangAksi = `<a href="semak.html?id=${r.id}" target="_blank" class="inline-block bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">🔍 Semak &amp; Sahkan</a>`;
                 }
                 if (profilPegawai.jawatan === 'CPKK') {
-                    butangAksi = `<button onclick="padamRekod('${r.id}', '${r.nama_calon}')" class="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg">Padam</button>`;
+                    butangAksi = `<button onclick="padamRekod('${r.id}', '${r.nama_calon.replace(/'/g, "\\'")}')" class="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg">Padam</button>`;
                 }
 
                 return `
                     <tr class="hover:bg-slate-50 align-top">
                         <td class="px-4 py-3">
                             <div class="font-bold">${r.nama_calon}</div>
-                            <div class="text-xs text-slate-500">${r.no_kp} • ${tarikh}</div>
+                            <div class="text-xs text-slate-500 font-mono">${r.no_kp} • <span class="font-sans">${tarikh}</span></div>
                             <div class="text-[11px] font-semibold text-blue-700 mt-0.5">${semInfo}</div>
                         </td>
                         <td class="px-4 py-3">
@@ -1027,7 +1426,12 @@
             muatSenaraiCalon();
         }
 
-        // --- FUNGSI CPKK: TETAPAN KERTAS, SEMESTER, MASA MINIT & PIN ---
+        // --- FUNGSI CPKK: TETAPAN KERTAS, SEMESTER, MASA MINIT & PIN SESI ---
+        function janaPinRawak(id) {
+            const pin = String(Math.floor(1000 + Math.random() * 9000));
+            document.getElementById(`set_pin_${id}`).value = pin;
+        }
+
         async function muatTetapanKertas() {
             const { data } = await db.from('kertas_penilaian').select('*').order('semester', { ascending: true });
             if (!data) return;
@@ -1049,8 +1453,11 @@
                         <input type="number" id="set_minit_${k.id}" value="${k.masa_minit || 45}" min="5" max="180" class="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Kod PIN Kelas</label>
-                        <input type="text" id="set_pin_${k.id}" value="${k.pin_sesi || ''}" placeholder="Tiada PIN" class="w-full border rounded-lg px-2.5 py-1.5 text-xs uppercase bg-white">
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Kod PIN Sesi</label>
+                        <div class="flex gap-1">
+                            <input type="text" id="set_pin_${k.id}" value="${k.pin_sesi || ''}" placeholder="Tiada PIN" class="w-full border rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold uppercase bg-white">
+                            <button type="button" onclick="janaPinRawak('${k.id}')" title="Jana PIN 4-Digit Rawak" class="bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold px-2.5 py-1.5 rounded-lg">🎲</button>
+                        </div>
                     </div>
                     <div class="flex items-center justify-end gap-2">
                         <label class="text-xs font-semibold flex items-center gap-1">
@@ -1080,7 +1487,7 @@
             }).eq('id', id);
 
             if (error) return alert('Ralat mengemas kini kertas: ' + error.message);
-            alert('Tetapan kertas penilaian berjaya disimpan!');
+            alert('Tetapan kertas & Kod PIN Sesi berjaya disimpan!');
             muatTetapanKertas();
         }
 
@@ -1133,267 +1540,315 @@
             muatSenaraiPegawai();
         }
 
-// --- FUNGSI PAD TANDATANGAN DIGITAL (PP & PPD) ---
-let sedangMelukis = false;
-let kanvasSudahDiikat = false;
+        // --- FUNGSI CPKK: URUS AKAUN PELAJAR & RESET E-MEL ---
+        async function muatAkaunPelajarCPKK() {
+            const { data, error } = await db
+                .from('akaun_pelajar')
+                .select('*')
+                .order('tarikh_daftar', { ascending: false });
 
-function bukaModalTandatangan() {
-    document.getElementById('modal-tt').classList.remove('hidden');
-    if (profilPegawai?.url_tandatangan) {
-        document.getElementById('imej-tt-lama').src = profilPegawai.url_tandatangan;
-        document.getElementById('pratonton-tt-lama').classList.remove('hidden');
-    } else {
-        document.getElementById('pratonton-tt-lama').classList.add('hidden');
-    }
-    padamKanvasTT();
-    ikatAcaraKanvas();
-}
+            if (error || !data) return;
+            senaraiAkaunPelajarCache = data;
+            document.getElementById('kiraan-akaun-pelajar').innerText = data.length;
+            tapisJadualAkaunPelajar();
+        }
 
-function tutupModalTandatangan() {
-    document.getElementById('modal-tt').classList.add('hidden');
-}
+        function tapisJadualAkaunPelajar() {
+            const kata = (document.getElementById('cari-akaun-pelajar').value || '').trim().toLowerCase();
+            const tapis = !kata
+                ? senaraiAkaunPelajarCache
+                : senaraiAkaunPelajarCache.filter(a =>
+                    (a.nama_penuh || '').toLowerCase().includes(kata) ||
+                    (a.no_kp || '').toLowerCase().includes(kata) ||
+                    (a.kod_kursus || '').toLowerCase().includes(kata) ||
+                    (a.emel || '').toLowerCase().includes(kata)
+                );
 
-function padamKanvasTT() {
-    const c = document.getElementById('kanvas-tt');
-    const ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, c.width, c.height);
-}
+            const tbody = document.getElementById('jadual-akaun-pelajar');
+            if (!tapis.length) {
+                tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-slate-400 text-xs">Tiada akaun pelajar ditemui.</td></tr>`;
+                return;
+            }
 
-function ikatAcaraKanvas() {
-    if (kanvasSudahDiikat) return;
-    kanvasSudahDiikat = true;
+            tbody.innerHTML = tapis.map(a => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3">
+                        <div class="font-bold text-slate-800">${a.nama_penuh}</div>
+                        <div class="text-xs font-mono text-slate-500">${a.no_kp}</div>
+                    </td>
+                    <td class="px-4 py-3 text-xs font-semibold text-blue-800">
+                        ${a.kod_kursus || '-'} • ${a.sesi_batch || '-'} • Sem ${a.semester || '-'}
+                    </td>
+                    <td class="px-4 py-3 text-xs text-slate-600">${a.emel}</td>
+                    <td class="px-4 py-3 text-right">
+                        <button onclick="resetEmelPelajar('${a.id}', '${a.nama_penuh.replace(/'/g, "\\'")}')"
+                            class="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold px-3 py-1.5 rounded-lg">
+                            Reset E-mel
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
 
-    const c = document.getElementById('kanvas-tt');
-    const ctx = c.getContext('2d');
-    ctx.strokeStyle = '#1e3a8a'; // Dakwat biru rasmi
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+        async function resetEmelPelajar(id, nama) {
+            if (!confirm(`Reset pautan e-mel Google bagi pelajar ${nama}?\n\nPelajar boleh log masuk semula menggunakan e-mel Google baharu dan memautkan semula No. KP mereka (rekod peperiksaan terdahulu kekal selamat).`)) return;
+            const { error } = await db.from('akaun_pelajar').delete().eq('id', id);
+            if (error) return alert('Gagal membuat reset e-mel pelajar: ' + error.message);
+            muatAkaunPelajarCPKK();
+        }
 
-    const dapatKoordinat = (e) => {
-        const rect = c.getBoundingClientRect();
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-        return {
-            x: (clientX - rect.left) * (c.width / rect.width),
-            y: (clientY - rect.top) * (c.height / rect.height)
-        };
-    };
+        // --- FUNGSI PAD TANDATANGAN DIGITAL (PP & PPD) ---
+        let sedangMelukis = false;
+        let kanvasSudahDiikat = false;
 
-    const mula = (e) => {
-        e.preventDefault();
-        sedangMelukis = true;
-        const p = dapatKoordinat(e);
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-    };
+        function bukaModalTandatangan() {
+            document.getElementById('modal-tt').classList.remove('hidden');
+            if (profilPegawai?.url_tandatangan) {
+                document.getElementById('imej-tt-lama').src = profilPegawai.url_tandatangan;
+                document.getElementById('pratonton-tt-lama').classList.remove('hidden');
+            } else {
+                document.getElementById('pratonton-tt-lama').classList.add('hidden');
+            }
+            padamKanvasTT();
+            ikatAcaraKanvas();
+        }
 
-    const gerak = (e) => {
-        if (!sedangMelukis) return;
-        e.preventDefault();
-        const p = dapatKoordinat(e);
-        ctx.lineTo(p.x, p.y);
-        ctx.stroke();
-    };
+        function tutupModalTandatangan() {
+            document.getElementById('modal-tt').classList.add('hidden');
+        }
 
-    const tamat = () => { sedangMelukis = false; };
+        function padamKanvasTT() {
+            const c = document.getElementById('kanvas-tt');
+            const ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, c.width, c.height);
+        }
 
-    c.addEventListener('mousedown', mula);
-    c.addEventListener('mousemove', gerak);
-    window.addEventListener('mouseup', tamat);
-    c.addEventListener('touchstart', mula, { passive: false });
-    c.addEventListener('touchmove', gerak, { passive: false });
-    window.addEventListener('touchend', tamat);
-}
+        function ikatAcaraKanvas() {
+            if (kanvasSudahDiikat) return;
+            kanvasSudahDiikat = true;
 
-async function simpanTandatangan() {
-    const c = document.getElementById('kanvas-tt');
-    const dataUrl = c.toDataURL('image/png');
-    const btn = document.getElementById('btn-simpan-tt');
-    btn.disabled = true;
-    btn.innerText = 'Menyimpan...';
+            const c = document.getElementById('kanvas-tt');
+            const ctx = c.getContext('2d');
+            ctx.strokeStyle = '#1e3a8a';
+            ctx.lineWidth = 2.5;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
 
-    const { error } = await db
-        .from('pegawai')
-        .update({ url_tandatangan: dataUrl })
-        .eq('id', profilPegawai.id);
+            const dapatKoordinat = (e) => {
+                const rect = c.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: (clientX - rect.left) * (c.width / rect.width),
+                    y: (clientY - rect.top) * (c.height / rect.height)
+                };
+            };
 
-    btn.disabled = false;
-    btn.innerText = 'Simpan Tandatangan';
+            const mula = (e) => {
+                e.preventDefault();
+                sedangMelukis = true;
+                const p = dapatKoordinat(e);
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+            };
 
-    if (error) return alert('Gagal menyimpan tandatangan: ' + error.message);
+            const gerak = (e) => {
+                if (!sedangMelukis) return;
+                e.preventDefault();
+                const p = dapatKoordinat(e);
+                ctx.lineTo(p.x, p.y);
+                ctx.stroke();
+            };
 
-    profilPegawai.url_tandatangan = dataUrl;
-    alert('Tandatangan digital berjaya disimpan! Ia akan terpapar secara automatik pada cetakan PDF.');
-    tutupModalTandatangan();
-}
+            const tamat = () => { sedangMelukis = false; };
 
-// --- FUNGSI SEMAKAN JAWAPAN BERANTAI (SCROLL-TO-SIGN + AUTO-NEXT) ---
-let senaraiCalonSemasa = [];
-let giliranSemak = [];
-let indeksSemakSemasa = 0;
+            c.addEventListener('mousedown', mula);
+            c.addEventListener('mousemove', gerak);
+            window.addEventListener('mouseup', tamat);
+            c.addEventListener('touchstart', mula, { passive: false });
+            c.addEventListener('touchmove', gerak, { passive: false });
+            window.addEventListener('touchend', tamat);
+        }
 
-async function bukaModalSemak(rekodIdMula) {
-    // Pastikan PP/PPD sudah ada tandatangan digital dahulu
-    if (!profilPegawai?.url_tandatangan) {
-        alert('Sila lukis dan simpan Tandatangan Digital anda terlebih dahulu sebelum membuat pengesahan.');
-        bukaModalTandatangan();
-        return;
-    }
+        async function simpanTandatangan() {
+            const c = document.getElementById('kanvas-tt');
+            const dataUrl = c.toDataURL('image/png');
+            const btn = document.getElementById('btn-simpan-tt');
+            btn.disabled = true;
+            btn.innerText = 'Menyimpan...';
 
-    // Kumpul semua calon yang masih menunggu pengesahan peranan semasa
-    const statusTarget = profilPegawai.jawatan === 'PP' ? 'SELESAI' : 'DISAHKAN_PP';
-    giliranSemak = senaraiCalonSemasa.filter(r => r.status === statusTarget);
+            const { error } = await db
+                .from('pegawai')
+                .update({ url_tandatangan: dataUrl })
+                .eq('id', profilPegawai.id);
 
-indeksSemakSemasa = giliranSemak.findIndex(r => String(r.id) === String(rekodIdMula));
-    if (indeksSemakSemasa === -1) {
-        alert('Rekod calon tidak ditemui dalam senarai semasa. Sila klik Muat Semula.');
-        return;
-    }
+            btn.disabled = false;
+            btn.innerText = 'Simpan Tandatangan';
 
-    document.getElementById('skrin-pegawai').classList.add('hidden');
-    document.getElementById('modal-semak').classList.remove('hidden');
-    window.scrollTo(0, 0);
-    await paparCalonDalamModal();
-    function tutupModalSemak() {
-    document.getElementById('modal-semak').classList.add('hidden');
-    document.getElementById('skrin-pegawai').classList.remove('hidden');
-    window.scrollTo(0, 0);
-    muatSenaraiCalon();
-}
-    muatSenaraiCalon();
-}
+            if (error) return alert('Gagal menyimpan tandatangan: ' + error.message);
 
-async function paparCalonDalamModal() {
-    const r = giliranSemak[indeksSemakSemasa];
-    const baki = giliranSemak.length - indeksSemakSemasa;
+            profilPegawai.url_tandatangan = dataUrl;
+            alert('Tandatangan digital berjaya disimpan! Ia akan terpapar secara automatik pada cetakan PDF.');
+            tutupModalTandatangan();
+        }
 
-    document.getElementById('semak-baki-giliran').innerText = `Semakan ${indeksSemakSemasa + 1} daripada ${giliranSemak.length} calon menunggu`;
-    document.getElementById('semak-nama-calon').innerText = r.nama_calon;
-    document.getElementById('semak-info-calon').innerText = `${r.no_kp} • Markah: ${r.markah_betul}/${r.jumlah_markah} (${r.peratus}%) — ${r.keputusan}`;
+        // --- FUNGSI SEMAKAN JAWAPAN BERANTAI (SCROLL-TO-SIGN + AUTO-NEXT) ---
+        let senaraiCalonSemasa = [];
+        let giliranSemak = [];
+        let indeksSemakSemasa = 0;
 
-    // Auto-isi catatan PP (TERAMPIL / ULANG NILAI)
-    const ruangCatatan = document.getElementById('ruang-catatan-modal');
-    if (profilPegawai.jawatan === 'PP') {
-        ruangCatatan.classList.remove('hidden');
-        document.getElementById('input-ulasan-modal').value = r.ulasan_pp || (r.keputusan === 'LULUS' ? 'TERAMPIL' : 'ULANG NILAI');
-    } else {
-        ruangCatatan.classList.add('hidden');
-    }
+        async function bukaModalSemak(rekodIdMula) {
+            if (!profilPegawai?.url_tandatangan) {
+                alert('Sila lukis dan simpan Tandatangan Digital anda terlebih dahulu sebelum membuat pengesahan.');
+                bukaModalTandatangan();
+                return;
+            }
 
-    // Kunci butang tandatangan sehingga habis scroll
-    kunciButangSemak(true);
+            const statusTarget = profilPegawai.jawatan === 'PP' ? 'SELESAI' : 'DISAHKAN_PP';
+            giliranSemak = senaraiCalonSemasa.filter(r => r.status === statusTarget);
 
-    const kotak = document.getElementById('kotak-scroll-semak');
-    kotak.innerHTML = `<p class="text-center text-sm text-slate-400 py-10">Memuatkan kertas jawapan...</p>`;
-    kotak.scrollTop = 0;
+            indeksSemakSemasa = giliranSemak.findIndex(r => String(r.id) === String(rekodIdMula));
+            if (indeksSemakSemasa === -1) {
+                alert('Rekod calon tidak ditemui dalam senarai semasa. Sila klik Muat Semula.');
+                return;
+            }
 
-    // Tarik jawapan calon bersama soalan asal
-    const { data: jawapan, error } = await db
-        .from('jawapan_calon')
-        .select(`jawapan_dipilih, adalah_betul, soalan (teks_soalan, pilihan_a, pilihan_b, pilihan_c, pilihan_d, jawapan_betul)`)
-        .eq('rekod_id', r.id);
+            document.getElementById('skrin-pegawai').classList.add('hidden');
+            document.getElementById('modal-semak').classList.remove('hidden');
+            window.scrollTo(0, 0);
+            await paparCalonDalamModal();
+        }
 
-    if (error || !jawapan || !jawapan.length) {
-        kotak.innerHTML = `<p class="text-center text-sm text-red-500 py-10">Tiada rekod jawapan ditemui.</p>`;
-        kunciButangSemak(false);
-        return;
-    }
+        function tutupModalSemak() {
+            document.getElementById('modal-semak').classList.add('hidden');
+            document.getElementById('skrin-pegawai').classList.remove('hidden');
+            window.scrollTo(0, 0);
+            muatSenaraiCalon();
+        }
 
-    kotak.innerHTML = jawapan.map((j, idx) => {
-        const s = j.soalan;
-        const warnaKad = j.adalah_betul ? 'border-emerald-200 bg-white' : 'border-red-200 bg-red-50/40';
-        const lencana = j.adalah_betul
-            ? `<span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">✓ BETUL</span>`
-            : `<span class="text-xs font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded">✗ SALAH (Skema: ${s.jawapan_betul})</span>`;
+        async function paparCalonDalamModal() {
+            const r = giliranSemak[indeksSemakSemasa];
 
-        const teksDipilih = j.jawapan_dipilih ? s[`pilihan_${j.jawapan_dipilih.toLowerCase()}`] : 'Tidak dijawab';
+            document.getElementById('semak-baki-giliran').innerText = `Semakan ${indeksSemakSemasa + 1} daripada ${giliranSemak.length} calon menunggu`;
+            document.getElementById('semak-nama-calon').innerText = r.nama_calon;
+            document.getElementById('semak-info-calon').innerText = `${r.no_kp} • Markah: ${r.markah_betul}/${r.jumlah_markah} (${r.peratus}%) — ${r.keputusan}`;
 
-        return `
-            <div class="border rounded-xl p-4 ${warnaKad}">
-                <div class="flex justify-between items-start gap-2 mb-1.5">
-                    <p class="font-bold text-sm text-slate-800">${idx + 1}. ${s.teks_soalan}</p>
-                    <div class="shrink-0">${lencana}</div>
-                </div>
-                <p class="text-xs text-slate-600">
-                    Jawapan Calon: <strong class="${j.adalah_betul ? 'text-emerald-700' : 'text-red-700'}">${j.jawapan_dipilih || '-'}. ${teksDipilih}</strong>
-                </p>
-            </div>
-        `;
-    }).join('');
+            const ruangCatatan = document.getElementById('ruang-catatan-modal');
+            if (profilPegawai.jawatan === 'PP') {
+                ruangCatatan.classList.remove('hidden');
+                document.getElementById('input-ulasan-modal').value = r.ulasan_pp || (r.keputusan === 'LULUS' ? 'TERAMPIL' : 'ULANG NILAI');
+            } else {
+                ruangCatatan.classList.add('hidden');
+            }
 
-    // Semak jika senarai pendek (tidak perlu scroll)
-    setTimeout(semakPosisiScroll, 150);
-}
+            kunciButangSemak(true);
 
-function semakPosisiScroll() {
-    if (document.getElementById('modal-semak').classList.contains('hidden')) return;
-    // Kesan apabila tatalan halaman penuh sampai ke bahagian bawah
-    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
-        kunciButangSemak(false);
-    }
-}
-window.addEventListener('scroll', semakPosisiScroll);
+            const kotak = document.getElementById('kotak-scroll-semak');
+            kotak.innerHTML = `<p class="text-center text-sm text-slate-400 py-10">Memuatkan kertas jawapan...</p>`;
+            kotak.scrollTop = 0;
 
-function kunciButangSemak(terkunci) {
-    const btn = document.getElementById('btn-sahkan-modal');
-    const teks = document.getElementById('status-scroll-semak');
-    const adaSeterusnya = indeksSemakSemasa < giliranSemak.length - 1;
+            const { data: jawapan, error } = await db
+                .from('jawapan_calon')
+                .select(`jawapan_dipilih, adalah_betul, soalan (teks_soalan, pilihan_a, pilihan_b, pilihan_c, pilihan_d, jawapan_betul)`)
+                .eq('rekod_id', r.id);
 
-    if (terkunci) {
-        btn.disabled = true;
-        btn.className = 'w-full sm:w-auto bg-slate-300 text-slate-500 font-bold text-xs px-5 py-3 rounded-xl cursor-not-allowed transition';
-        btn.innerText = '🔒 Sahkan & Tandatangan';
-        teks.innerText = '⬇️ Sila tatal (scroll) hingga soalan terakhir untuk membuka kunci tandatangan.';
-        teks.className = 'text-xs font-bold text-amber-600';
-    } else {
-        btn.disabled = false;
-        btn.className = 'w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-5 py-3 rounded-xl shadow cursor-pointer transition';
-        btn.innerText = adaSeterusnya ? '✍️ Sahkan, Tandatangan & Calon Seterusnya →' : '✍️ Sahkan, Tandatangan & Selesai ✓';
-        teks.innerText = '✓ Semua jawapan telah disemak. Sedia untuk pengesahan & tandatangan digital.';
-        teks.className = 'text-xs font-bold text-emerald-700';
-    }
-}
+            if (error || !jawapan || !jawapan.length) {
+                kotak.innerHTML = `<p class="text-center text-sm text-red-500 py-10">Tiada rekod jawapan ditemui.</p>`;
+                kunciButangSemak(false);
+                return;
+            }
 
-async function sahkanDanSeterusnya() {
-    const r = giliranSemak[indeksSemakSemasa];
-    const btn = document.getElementById('btn-sahkan-modal');
-    btn.disabled = true;
-    btn.innerText = 'Menyimpan pengesahan...';
+            kotak.innerHTML = jawapan.map((j, idx) => {
+                const s = j.soalan;
+                const warnaKad = j.adalah_betul ? 'border-emerald-200 bg-white' : 'border-red-200 bg-red-50/40';
+                const lencana = j.adalah_betul
+                    ? `<span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">✓ BETUL</span>`
+                    : `<span class="text-xs font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded">✗ SALAH (Skema: ${s.jawapan_betul})</span>`;
 
-    let kemaskini = {};
-    if (profilPegawai.jawatan === 'PP') {
-        const ulasan = document.getElementById('input-ulasan-modal').value.trim().toUpperCase() || (r.keputusan === 'LULUS' ? 'TERAMPIL' : 'ULANG NILAI');
-        kemaskini = {
-            pp_id: profilPegawai.id,
-            ulasan_pp: ulasan,
-            tarikh_sahkan_pp: new Date().toISOString(),
-            status: 'DISAHKAN_PP'
-        };
-    } else if (profilPegawai.jawatan === 'PPD') {
-        kemaskini = {
-            ppd_id: profilPegawai.id,
-            tarikh_sahkan_ppd: new Date().toISOString(),
-            status: 'DISAHKAN_PPD'
-        };
-    }
+                const teksDipilih = j.jawapan_dipilih ? s[`pilihan_${j.jawapan_dipilih.toLowerCase()}`] : 'Tidak dijawab';
 
-    const { error } = await db.from('rekod_calon').update(kemaskini).eq('id', r.id);
-    if (error) {
-        alert('Ralat pengesahan: ' + error.message);
-        kunciButangSemak(false);
-        return;
-    }
+                return `
+                    <div class="border rounded-xl p-4 ${warnaKad}">
+                        <div class="flex justify-between items-start gap-2 mb-1.5">
+                            <p class="font-bold text-sm text-slate-800">${idx + 1}. ${s.teks_soalan}</p>
+                            <div class="shrink-0">${lencana}</div>
+                        </div>
+                        <p class="text-xs text-slate-600">
+                            Jawapan Calon: <strong class="${j.adalah_betul ? 'text-emerald-700' : 'text-red-700'}">${j.jawapan_dipilih || '-'}. ${teksDipilih}</strong>
+                        </p>
+                    </div>
+                `;
+            }).join('');
 
-    // Lompat terus ke calon seterusnya jika masih ada
-    if (indeksSemakSemasa < giliranSemak.length - 1) {
-        indeksSemakSemasa++;
-        await paparCalonDalamModal();
-    } else {
-        alert('Tahniah! Semua calon yang menunggu telah selesai disemak dan ditandatangani.');
-        tutupModalSemak();
-    }
-}
+            setTimeout(semakPosisiScroll, 150);
+        }
+
+        function semakPosisiScroll() {
+            if (document.getElementById('modal-semak').classList.contains('hidden')) return;
+            if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
+                kunciButangSemak(false);
+            }
+        }
+        window.addEventListener('scroll', semakPosisiScroll);
+
+        function kunciButangSemak(terkunci) {
+            const btn = document.getElementById('btn-sahkan-modal');
+            const teks = document.getElementById('status-scroll-semak');
+            const adaSeterusnya = indeksSemakSemasa < giliranSemak.length - 1;
+
+            if (terkunci) {
+                btn.disabled = true;
+                btn.className = 'w-full sm:w-auto bg-slate-300 text-slate-500 font-bold text-xs px-5 py-3 rounded-xl cursor-not-allowed transition';
+                btn.innerText = '🔒 Sahkan & Tandatangan';
+                teks.innerText = '⬇️ Sila tatal (scroll) hingga soalan terakhir untuk membuka kunci tandatangan.';
+                teks.className = 'text-xs font-bold text-amber-600';
+            } else {
+                btn.disabled = false;
+                btn.className = 'w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-5 py-3 rounded-xl shadow cursor-pointer transition';
+                btn.innerText = adaSeterusnya ? '✍️ Sahkan, Tandatangan & Calon Seterusnya →' : '✍️ Sahkan, Tandatangan & Selesai ✓';
+                teks.innerText = '✓ Semua jawapan telah disemak. Sedia untuk pengesahan & tandatangan digital.';
+                teks.className = 'text-xs font-bold text-emerald-700';
+            }
+        }
+
+        async function sahkanDanSeterusnya() {
+            const r = giliranSemak[indeksSemakSemasa];
+            const btn = document.getElementById('btn-sahkan-modal');
+            btn.disabled = true;
+            btn.innerText = 'Menyimpan pengesahan...';
+
+            let kemaskini = {};
+            if (profilPegawai.jawatan === 'PP') {
+                const ulasan = document.getElementById('input-ulasan-modal').value.trim().toUpperCase() || (r.keputusan === 'LULUS' ? 'TERAMPIL' : 'ULANG NILAI');
+                kemaskini = {
+                    pp_id: profilPegawai.id,
+                    ulasan_pp: ulasan,
+                    tarikh_sahkan_pp: new Date().toISOString(),
+                    status: 'DISAHKAN_PP'
+                };
+            } else if (profilPegawai.jawatan === 'PPD') {
+                kemaskini = {
+                    ppd_id: profilPegawai.id,
+                    tarikh_sahkan_ppd: new Date().toISOString(),
+                    status: 'DISAHKAN_PPD'
+                };
+            }
+
+            const { error } = await db.from('rekod_calon').update(kemaskini).eq('id', r.id);
+            if (error) {
+                alert('Ralat pengesahan: ' + error.message);
+                kunciButangSemak(false);
+                return;
+            }
+
+            if (indeksSemakSemasa < giliranSemak.length - 1) {
+                indeksSemakSemasa++;
+                await paparCalonDalamModal();
+            } else {
+                alert('Tahniah! Semua calon yang menunggu telah selesai disemak dan ditandatangani.');
+                tutupModalSemak();
+            }
+        }
         
         mulakanPortal();
     </script>
