@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>e-Portfolio Pelajar — IKTBN Chembong</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.min.js"></script>
+    <style>
+        body {
+            background: radial-gradient(circle at center, #334155 0%, #0f172a 100%);
+            overflow-x: hidden;
+        }
+        /* Bayang tulang buku (spine) supaya kelihatan seperti fail kulit keras sebenar */
+        .page {
+            background-color: #ffffff;
+            overflow: hidden;
+            box-shadow: inset 0 0 18px rgba(15, 23, 42, 0.06);
+        }
+        .page.--left {
+            border-right: 1px solid #e2e8f0;
+            box-shadow: inset -14px 0 22px -12px rgba(15, 23, 42, 0.22);
+        }
+        .page.--right {
+            border-left: 1px solid #e2e8f0;
+            box-shadow: inset 14px 0 22px -12px rgba(15, 23, 42, 0.22);
+        }
+        .kulit-keras {
+            background: linear-gradient(135deg, #0f2557 0%, #1e3a8a 55%, #172554 100%);
+            box-shadow: inset 18px 0 25px -10px rgba(0, 0, 0, 0.55), inset -2px 0 6px rgba(255, 255, 255, 0.15);
+        }
+        .jalur-tulang {
+            background: repeating-linear-gradient(
+                to bottom,
+                rgba(255,255,255,0.06) 0px,
+                rgba(255,255,255,0.06) 2px,
+                transparent 2px,
+                transparent 8px
+            );
+        }
+        .stf__wrapper {
+            margin: 0 auto;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800 select-none">
+
+    <!-- BAR KAWALAN ATAS -->
+    <header class="bg-slate-900/90 backdrop-blur border-b border-slate-700/80 text-white px-4 py-3 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="index.html" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-700 transition">
+                    ← Portal SAS
+                </a>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">Prototaip e-Portfolio</span>
+                        <h1 class="text-sm font-bold tracking-wide">UIT 1111 — Teknologi Maklumat 1</h1>
+                    </div>
+                    <p class="text-[11px] text-slate-400">MUHAMMAD IZZAIRI ISKANDAR • SAJ03 (P47) • Semester 1</p>
+                </div>
+            </div>
+
+            <!-- Pintasan Bahagian Buku -->
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button onclick="lompatHalaman(0)" class="bg-slate-800 hover:bg-blue-700 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition">📘 Kulit</button>
+                <button onclick="lompatHalaman(2)" class="bg-slate-800 hover:bg-blue-700 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition">📊 Rumusan</button>
+                <button onclick="lompatHalaman(3)" class="bg-slate-800 hover:bg-blue-700 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition">📝 Kuiz</button>
+                <button onclick="lompatHalaman(6)" class="bg-slate-800 hover:bg-emerald-700 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition">📎 Tugasan</button>
+                <button onclick="lompatHalaman(8)" class="bg-slate-800 hover:bg-amber-700 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition">📄 Ujian Teori</button>
+            </div>
+
+            <!-- Kawalan Audio & Halaman -->
+            <div class="flex items-center gap-2">
+                <button id="btn-bunyi" onclick="tukarBunyi()" class="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold px-3 py-1.5 rounded-lg transition">
+                    🔊 Bunyi: ON
+                </button>
+                <span id="info-halaman" class="text-xs font-mono bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-lg text-slate-200">
+                    Hal. 1 / 12
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- RUANG MEJA BUKU e-PORTFOLIO -->
+    <main class="flex-1 flex flex-col items-center justify-center px-3 py-6 relative">
+
+        <!-- Petunjuk Interaktif -->
+        <p class="text-xs text-slate-300/80 mb-4 text-center">
+            💡 Tarik atau klik penjuru kertas untuk menyelak halaman • Guna kekunci anak panah <kbd class="bg-slate-800 px-1.5 py-0.5 rounded border border-slate-600 text-[10px]">←</kbd> <kbd class="bg-slate-800 px-1.5 py-0.5 rounded border border-slate-600 text-[10px]">→</kbd> di PC
+        </p>
+
+        <!-- Bekas Flipbook + Butang Kiri/Kanan -->
+        <div class="w-full max-w-5xl flex items-center justify-center gap-3 sm:gap-5">
+            <button onclick="selakSebelum()" title="Halaman Sebelumnya"
+                class="hidden sm:flex shrink-0 w-11 h-11 rounded-full bg-slate-800/80 hover:bg-blue-700 text-white border border-slate-600 items-center justify-center shadow-lg transition text-lg font-bold">
+                ‹
+            </button>
+
+            <div class="w-full max-w-[920px] flex justify-center">
+                <div id="buku-eportfolio">
+
+                    <!-- ========================================================= -->
+                    <!-- HALAMAN 0: KULIT DEPAN (HARDCOVER)                        -->
+                    <!-- ========================================================= -->
+                    <div class="page kulit-keras text-white relative" data-density="hard">
+                        <!-- Jalur tulang fail kulit keras sebelah kiri -->
+                        <div class="absolute inset-y-0 left-0 w-6 jalur-tulang border-r border-white/15"></div>
+                        <!-- Bingkai Emas Rasmi -->
+                        <div class="h-full pl-9 pr-6 py-7 flex flex-col justify-between">
+                            <div class="text-center border-b border-amber-300/30 pb-5">
+                                <div class="w-20 h-20 mx-auto mb-3 rounded-2xl bg-white/95 p-2 flex items-center justify-center shadow-lg">
+                                    <img id="logo-kulit" src="" alt="Logo Rasmi" class="max-h-full max-w-full object-contain hidden">
+                                    <div id="logo-placeholder" class="text-center text-blue-900">
+                                        <span class="text-2xl block leading-none">🏛️</span>
+                                        <span class="text-[8px] font-extrabold uppercase tracking-tight">Logo KBS / IKTBN</span>
+                                    </div>
+                                </div>
+                                <p class="text-[10px] font-bold tracking-[0.2em] text-amber-300 uppercase">Kementerian Belia dan Sukan</p>
+                                <p class="text-xs font-extrabold tracking-wider text-white mt-0.5">INSTITUT KEMAHIRAN TINGGI BELIA NEGARA CHEMBONG</p>
+                            </div>
+
+                            <div class="text-center my-auto py-4">
+                                <span class="inline-block text-[10px] font-bold tracking-[0.25em] uppercase px-3 py-1 rounded-full border border-amber-300/50 text-amber-200 mb-3">
+                                    Fail Evidens Digital
+                                </span>
+                                <h2 class="text-2xl sm:text-3xl font-black tracking-wide text-white drop-shadow">
+                                    e-PORTFOLIO PELAJAR
+                                </h2>
+                                <div class="w-16 h-1 bg-amber-400 mx-auto my-3 rounded-full"></div>
+                                <p class="text-sm font-bold text-amber-300">UIT 1111 — TEKNOLOGI MAKLUMAT 1</p>
+                                <p class="text-[11px] text-blue-200 mt-1">Subjek Umum • Semester 1 (Versi 2018)</p>
+                            </div>
+
+                            <div class="bg-slate-950/45 border border-white/15 rounded-xl p-4 text-left space-y-1.5 text-[11px]">
+                                <div class="flex justify-between gap-2 border-b border-white/10 pb-1">
+                                    <span class="text-blue-200">NAMA PELAJAR:</span>
+                                    <span class="font-bold text-right">MUHAMMAD IZZAIRI ISKANDAR</span>
+                                </div>
+                                <div class="flex justify-between gap-2 border-b border-white/10 pb-1">
+                                    <span class="text-blue-200">NO. KAD PENGENALAN:</span>
+                                    <span class="font-mono font-bold">070814-10-0507</span>
+                                </div>
+                                <div class="flex justify-between gap-2 border-b border-white/10 pb-1">
+                                    <span class="text-blue-200">KURSUS / BATCH:</span>
+                                    <span class="font-bold">SAJ03 / P47</span>
+                                </div>
+                                <div class="flex justify-between gap-2">
+                                    <span class="text-blue-200">SESI PENGAJIAN:</span>
+                                    <span class="font-bold">OGOS – DIS 2026 (SEM 1)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- HALAMAN 1: PROFIL & ISI KANDUNGAN                         -->
+                    <!-- ========================================================= -->
+                    <div class="page p-6 flex flex-col justify-between text-slate-800">
+                        <div>
+                            <div class="border-b-2 border-blue-900 pb-2 mb-4 flex justify-between items-end">
+                                <div>
+                                    <p class="text-[10px] font-bold text-blue-800 uppercase tracking-wider">Rekod Rasmi e-Portfolio</p>
+                                    <h3 class="text-base font-extrabold">ISI KANDUNGAN &amp; SENARAI SEMAK</h3>
+                                </div>
+                                <span class="text-[10px] font-mono text-slate-400">UIT 1111</span>
+                            </div>
+
+                            <p class="text-[11px] text-slate-600 mb-4 leading-relaxed">
+                                e-Portfolio ini dijana secara automatik daripada Sistem Penilaian Digital (SAS) IKTBN Chembong dan menghimpunkan kesemua evidens penilaian bagi pengesahan <strong>Pengajar Subjek (PS)</strong> serta <strong>Pegawai Verifikasi Subjek (PVS)</strong>.
+                            </p>
+
+                            <table class="w-full text-[11px] border border-slate-200 rounded-lg overflow-hidden">
+                                <thead class="bg-slate-100 text-slate-700 font-bold">
+                                    <tr>
+                                        <th class="p-2 text-left border-b">Bahagian / Evidens</th>
+                                        <th class="p-2 text-center border-b">Status</th>
+                                        <th class="p-2 text-right border-b">Hal.</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-200">
+                                    <tr class="bg-blue-50/40">
+                                        <td class="p-2 font-bold">Rumusan Markah &amp; Pengesahan PS/PVS</td>
+                                        <td class="p-2 text-center"><span class="text-emerald-700 font-bold">✓ Lengkap</span></td>
+                                        <td class="p-2 text-right font-mono">2</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-2 font-semibold text-blue-900">Bahagian A: Kuiz (2 Set)</td>
+                                        <td class="p-2 text-center"><span class="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold text-[10px]">2 / 2</span></td>
+                                        <td class="p-2 text-right font-mono">3 – 5</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-2 font-semibold text-emerald-900">Bahagian B: Tugasan (1 Set)</td>
+                                        <td class="p-2 text-center"><span class="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold text-[10px]">1 / 1</span></td>
+                                        <td class="p-2 text-right font-mono">6 – 7</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-2 font-semibold text-amber-900">Bahagian C: Ujian Teori (2 Set)</td>
+                                        <td class="p-2 text-center"><span class="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold text-[10px]">2 / 2</span></td>
+                                        <td class="p-2 text-right font-mono">8 – 10</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-2 font-semibold text-slate-700">Rekod Audit &amp; Verifikasi Dalaman</td>
+                                        <td class="p-2 text-center"><span class="text-blue-700 font-bold text-[10px]">Disahkan</span></td>
+                                        <td class="p-2 text-right font-mono">11</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <div class="mt-4 bg-slate-50 border border-slate-200 rounded-xl p-3 text-[10px] space-y-1">
+                                <p class="font-bold text-slate-700 uppercase">Maklumat Pengajar &amp; Verifikasi:</p>
+                                <p><strong>Pengajar Subjek (PS):</strong> EN. AHMAD FAIZAL BIN HARUN</p>
+                                <p><strong>Pegawai Verifikasi Subjek (PVS):</strong> PN. NORAZLINDA BINTI MANSOR</p>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-200 flex justify-between text-[10px] text-slate-400">
+                            <span>IKTBN CHEMBONG • SAS e-Portfolio</span>
+                            <span>Halaman 1</span>
+                        </div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- HALAMAN 2: RUMUSAN MARKAH & TANDATANGAN DIGITAL PS / PVS  -->
+                    <!-- ========================================================= -->
+                    <div class="page p-6 flex flex-col justify-between text-slate-800">
+                        <div>
+                            <div class="border-b-2 border-blue-900 pb-2 mb-3 flex justify-between items-end">
+                                <div>
+                                    <p class="text-[10px] font-bold text-blue-800 uppercase">Borang Rumusan Pencapaian</p>
+                                    <h3 class="text-sm font-extrabold">REKOD MARKAH &amp; PENGESAHAN</h3>
+                                </div>
+                                <span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">LULUS</span>
+                            </div>
+
+                            <table class="w-full text-[10px] border border-slate-300 mb-3">
+                                <thead class="bg-slate-100 font-bold text-slate-700">
+                                    <tr>
+                                        <th class="p-1.5 border border-slate-300 text-left">Elemen Penilaian</th>
+                                        <th class="p-1.5 border border-slate-300 text-center">Tarikh</th>
+                                        <th class="p-1.5 border border-slate-300 text-center">Markah</th>
+                                        <th class="p-1.5 border border-slate-300 text-center">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="p-1.5 border border-slate-300 font-semibold">Kuiz 1 (Asas Perkakasan)</td>
+                                        <td class="p-1.5 border border-slate-300 text-center">25/08/26</td>
+                                        <td class="p-1.5 border border-slate-300 text-center font-bold">18/20 (90%)</td>
+                                        <td class="p-1.5 border border-slate-300 text-center text-emerald-700 font-bold">LULUS</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-1.5 border border-slate-300 font-semibold">Kuiz 2 (Rangkaian &amp; Internet)</td>
+                                        <td class="p-1.5 border border-slate-300 text-center">15/09/26</td>
+                                        <td class="p-1.5 border border-slate-300 text-center font-bold">17/20 (85%)</td>
+                                        <td class="p-1.5 border border-slate-300 text-center text-emerald-700 font-bold">LULUS</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-1.5 border border-slate-300 font-semibold">Tugasan 1 (Laporan MS Office)</td>
+                                        <td class="p-1.5 border border-slate-300 text-center">12/10/26</td>
+                                        <td class="p-1.5 border border-slate-300 text-center font-bold">88/100 (88%)</td>
+                                        <td class="p-1.5 border border-slate-300 text-center text-emerald-700 font-bold">LULUS</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-1.5 border border-slate-300 font-semibold">Ujian Teori 1 (Modul 1–2)</td>
+                                        <td class="p-1.5 border border-slate-300 text-center">02/11/26</td>
+                                        <td class="p-1.5 border border-slate-300 text-center font-bold">34/40 (85%)</td>
+                                        <td class="p-1.5 border border-slate-300 text-center text-emerald-700 font-bold">LULUS</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-1.5 border border-slate-300 font-semibold">Ujian Teori 2 (Modul 3–4)</td>
+                                        <td class="p-1.5 border border-slate-300 text-center">24/11/26</td>
+                                        <td class="p-1.5 border border-slate-300 text-center font-bold">36/40 (90%)</td>
+                                        <td class="p-1.5 border border-slate-300 text-center text-emerald-700 font-bold">LULUS</td>
+                                    </tr>
+                                    <tr class="bg-blue-50 font-extrabold text-blue-950">
+                                        <td colspan="2" class="p-2 border border-slate-300 text-right">PURATA KESELURUHAN:</td>
+                                        <td class="p-2 border border-slate-300 text-center text-xs">87.6%</td>
+                                        <td class="p-2 border border-slate-300 text-center text-emerald-700">TERAMPIL</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <!-- Kotak Tandatangan Digital Dakwat Biru PS & PVS -->
+                            <div class="grid grid-cols-2 gap-2.5 mt-3">
+                                <div class="border border-slate-300 rounded-lg p-2.5 bg-slate-50/70">
+                                    <p class="text-[9px] font-bold uppercase text-blue-900">Disemak Oleh (PS):</p>
+                                    <div class="h-12 flex items-center justify-center my-1">
+                                        <!-- Contoh Tandatangan Dakwat Biru -->
+                                        <svg class="h-10 text-blue-900" viewBox="0 0 180 60" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                                            <path d="M15 45 C30 10, 45 10, 42 42 C52 25, 65 20, 72 38 C85 18, 100 35, 118 28 C132 22, 148 34, 165 30" />
+                                        </svg>
+                                    </div>
+                                    <p class="text-[9px] font-bold leading-tight border-t border-slate-300 pt-1">EN. AHMAD FAIZAL BIN HARUN</p>
+                                    <p class="text-[8px] text-slate-500">Pengajar Subjek • 28/11/2026</p>
+                                </div>
+
+                                <div class="border border-slate-300 rounded-lg p-2.5 bg-slate-50/70">
+                                    <p class="text-[9px] font-bold uppercase text-emerald-900">Disahkan Oleh (PVS):</p>
+                                    <div class="h-12 flex items-center justify-center my-1">
+                                        <svg class="h-10 text-blue-900" viewBox="0 0 180 60" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                                            <path d="M20 40 C35 15, 55 45, 70 25 C82 10, 95 45, 112 32 C125 22, 145 38, 162 24" />
+                                        </svg>
+                                    </div>
+                                    <p class="text-[9px] font-bold leading-tight border-t border-slate-300 pt-1">PN. NORAZLINDA BINTI MANSOR</p>
+                                    <p class="text-[8px] text-slate-500">Pegawai Verifikasi • 30/11/2026</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-200 flex justify-between text-[10px] text-slate-400">
+                            <span>Rumusan Markah &amp; Pengesahan</span>
+                            <span>Halaman 2</span>
+                        </div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- HALAMAN 3: PEMBAHAGI BAHAGIAN A — KUIZ                    -->
+                    <!-- ========================================================= -->
+                    <div class="page bg-gradient-to-br from-blue-50 via-white to-blue-100 p-7 flex flex-col justify-between relative">
+                        <div class="absolute right-0 top-16 bg-blue-800 text-white text-[10px] font-extrabold tracking-widest uppercase py-2 px-3 rounded-l-lg shadow">
+                            BAHAGIAN A
+                        </div>
+                        <div class="my-auto text-center">
+                            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-blue-800 text-white flex items-center justify-center text-3xl shadow-md">📝</div>
+                            <p class="text-xs font-bold tracking-[0.25em] text-blue-700 uppercase">Pembahagi Evidens 1</p>
+                            <h2 class="text-2xl font-black text-blue-950 mt-1">KUIZ PENILAIAN</h2>
+                            <div class="w-12 h-1 bg-blue-700 mx-auto my-3 rounded-full"></div>
+                            <p class="text-xs text-slate-600 max-w-xs mx-auto leading-relaxed">
+                                Mengandungi skrip jawapan lengkap bagi <strong>2 Set Kuiz</strong> yang telah dijawab dan disemak secara digital melalui sistem SAS.
+                            </p>
+                            <div class="mt-5 inline-flex flex-col gap-1.5 text-left text-[11px] bg-white/90 border border-blue-200 rounded-xl p-3.5 shadow-sm">
+                                <span>✓ <strong>Kuiz 1:</strong> Asas Perkakasan &amp; Sistem (90%)</span>
+                                <span>✓ <strong>Kuiz 2:</strong> Rangkaian &amp; Keselamatan Siber (85%)</span>
+                            </div>
+                        </div>
+                        <div class="text-right text-[10px] text-blue-800/60 font-semibold">Halaman 3</div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- HALAMAN 4: EVIDENS KUIZ 1 (FORMAT TEMPLAT SEMENTARA)      -->
+                    <!-- ========================================================= -->
+                    <div class="page p-6 flex flex-col justify-between text-slate-800">
+                        <div>
+                            <div class="flex justify-between items-start border-b-2 border-slate-800 pb-2 mb-3">
+                                <div>
+                                    <span class="text-[9px] font-bold uppercase px-2 py-0.5 rounded bg-blue-100 text-blue-800">Evidens SAS • Kuiz 1</span>
+                                    <h3 class="text-xs font-extrabold mt-1">KUIZ 1: ASAS PERKAKASAN &amp; SISTEM</h3>
+                                    <p class="text-[10px] text-slate-500">Tarikh: 25/08/2026 • Format akan diselaras mengikut templat rasmi</p>
+                                </div>
+                                <div class="text-right border-2 border-emerald-600 rounded-lg px-2.5 py-1 bg-emerald-50">
+                                    <p class="text-[8px] font-bold text-emerald-800 uppercase">Markah</p>
+                                    <p class="text-sm font-black text-emerald-700 leading-none">18/20</p>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2 text-[10px]">
+                                <div class="p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/40">
+                                    <p class="font-bold">1. Komponen manakah yang berfungsi sebagai pemproses utama dalam komputer?</p>
+                                    <p class="mt-1 text-emerald-800">Jawapan Calon: <strong>A. Unit Pemprosesan Pusat (CPU)</strong> — ✓ BETUL</p>
+                                </div>
+                                <div class="p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/40">
+                                    <p class="font-bold">2. Antara berikut, yang manakah merupakan peranti storan sekunder?</p>
+                                    <p class="mt-1 text-emerald-800">Jawapan Calon: <strong>C. Solid State Drive (SSD)</strong> — ✓ BETUL</p>
+                                </div>
+                                <div class="p-2.5 rounded-lg border border-red-200 bg-red-50/40">
+                                    <p class="font-bold">3. Jenis memori meruap (volatile) yang kehilangan data apabila kuasa dimatikan ialah:</p>
+                                    <p class="mt-1 text-red-700">Jawapan Calon: <strong>B. ROM</strong> — ✗ SALAH (Skema: A. RAM)</p>
+                                </div>
+                                <div class="p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/40">
+                                    <p class="font-bold">4. Perisian sistem yang menguruskan sumber perkakasan komputer dikenali sebagai:</p>
+                                    <p class="mt-1 text-emerald-800">Jawapan Calon: <strong>D. Sistem Pengoperasian (OS)</strong> — ✓ BETUL</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-200 flex justify-between items-center text-[10px] text-slate-400">
+                            <span class="text-emerald-700 font-semibold">🛡️ Integriti: 0 Tukar Skrin</span>
+                            <span>Halaman 4</span>
+                        </div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- HALAMAN 5: EVIDENS KUIZ 2                                 -->
+                    <!-- ========================================================= -->
+                    <div class="page p-6 flex flex-col justify-between text-slate-800">
+                        <div>
+                            <div class="flex justify-between items-start border-b-2 border-slate-800 pb-2 mb-3">
+                                <div>
+                                    <span class="text-[9px] font-bold uppercase px-2 py-0.5 rounded bg-blue-100 text-blue-800">Evidens SAS • Kuiz 2</span>
+                                    <h3 class="text-xs font-extrabold mt-1">KUIZ 2: RANGKAIAN &amp; KESELAMATAN SIBER</h3>
+                                    <p class="text-[10px] text-slate-500">Tarikh: 15/09/2026 • Masa Menjawab: 15 Minit</p>
+                                </div>
+                                <div class="text-right border-2 border-emerald-600 rounded-lg px-2.5 py-1 bg-emerald-50">
+                                    <p class="text-[8px] font-bold text-emerald-800 uppercase">Markah</p>
+                                    <p class="text-sm font-black text-emerald-700 leading-none">17/20</p>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2 text-[10px]">
+                                <div class="p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/40">
+                                    <p class="font-bold">1. Apakah maksud singkatan LAN dalam rangkaian komputer?</p>
+                                    <p class="mt-1 text-emerald-800">Jawapan Calon: <strong>B. Local Area Network</strong> — ✓ BETUL</p>
+                                </div>
+                                <div class="p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/40">
+                                    <p class="font-bold">2. Langkah terbaik melindungi akaun digital daripada pencerobohan ialah:</p>
+                                    <p class="mt-1 text-emerald-800">Jawapan Calon: <strong>A. Mengaktifkan Pengesahan Dua Faktor (2FA)</strong> — ✓ BETUL</p>
+                                </div>
+                                <div class="p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/40">
+                                    <p class="font-bold">3. Serangan penipuan melalui e-mel palsu untuk mencuri kata laluan dikenali sebagai:</p>
+                                    <p class="mt-1 text-emerald-800">Jawapan Calon: <strong>C. Phishing</strong> — ✓ BETUL</p>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 p-2.5 bg-blue-50 border border-blue-200 rounded-lg text-[10px] text-blue-900">
+                                <strong>Ulasan PS:</strong> Prestasi konsisten dan memahami konsep asas keselamatan rangkaian dengan baik.
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-200 flex justify-between items-center text-[10px] text-slate-400">
+                            <span class="text-emerald-700 font-semibold">🛡️ Integriti: 0 Tukar Skrin</span>
+                            <span>Halaman 5</span>
+                        </div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- HALAMAN 6: PEMBAHAGI BAHAGIAN B — TUGASAN                 -->
+                    <!-- ========================================================= -->
+                    <div class="page bg-gradient-to-br from-emerald-50 via-white to-emerald-100 p-7 flex flex-col justify-between relative">
+                        <div class="absolute right-0 top-28 bg-emerald-700 text-white text-[10px] font-extrabold tracking-widest uppercase py-2 px-3 rounded-l-lg shadow">
+                            BAHAGIAN B
+                        </div>
+                        <div class="my-auto text-center">
+                            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-emerald-700 text-white flex items-center justify-center text-3xl shadow-md">📎</div>
+                            <p class="text-xs font-bold tracking-[0.25em] text-emerald-700 uppercase">Pembahagi Evidens 2</p>
+                            <h2 class="text-2xl font-black text-emerald-950 mt-1">TUGASAN PELAJAR</h2>
+                            <div class="w-12 h-1 bg-emerald-600 mx-auto my-3 rounded-full"></div>
+                            <p class="text-xs text-slate-600 max-w-xs mx-auto leading-relaxed">
+                                Mengandungi lampiran hasil kerja bertulis / fail PDF yang dimuat naik oleh pelajar berserta borang rubrik pemarkahan <strong>Pengajar Subjek (PS)</strong>.
+                            </p>
+                            <div class="mt-5 inline-flex flex-col gap-1.5 text-left text-[11px] bg-white/90 border border-emerald-200 rounded-xl p-3.5 shadow-sm">
+                                <span>✓ <strong>Tugasan 1:</strong> Penyediaan Laporan &amp; Hamparan Data (88%)</span>
+                            </div>
+                        </div>
+                        <div class="text-right text-[10px] text-emerald-800/60 font-semibold">Halaman 6</div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- HALAMAN 7: EVIDENS TUGASAN 1 (LAMPIRAN + RUBRIK PS)       -->
+                    <!-- ========================================================= -->
+                    <div class="page p-6 flex flex-col justify-between text-slate-800">
+                        <div>
+                            <div class="flex justify-between items-start border-b-2 border-emerald-800 pb-2 mb-3">
+                                <div>
+                                    <span class="text-[9px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Evidens Muat Naik • Tugasan 1</span>
+                                    <h3 class="text-xs font-extrabold mt-1">TUGASAN 1: LAPORAN PERISIAN PEJABAT</h3>
+                                    <p class="text-[10px] text-slate-500">Dihantar: 12/10/2026 • Fail: Tugasan1_Izzairi_SAJ03.pdf</p>
+                                </div>
+                                <div class="text-right border-2 border-emerald-600 rounded-lg px-2.5 py-1 bg-emerald-50">
+                                    <p class="text-[8px] font-bold text-emerald-800 uppercase">Skor</p>
+                                    <p class="text-sm font-black text-emerald-700 leading-none">88%</p>
+                                </div>
+                            </div>
+
+                            <!-- Pratonton Dokumen Tugasan Pelajar -->
+                            <div class="border-2 border-dashed border-slate-300 rounded-xl p-3.5 bg-slate-50 text-center mb-3">
+                                <p class="text-2xl mb-1">📄</p>
+                                <p class="text-xs font-bold text-slate-700">Lampiran Dokumen / Imej Tugasan Pelajar</p>
+                                <p class="text-[10px] text-slate-500 mt-0.5">
+                                    Dalam sistem penuh nanti, helaian PDF atau gambar hasil kerja pelajar akan dipaparkan terus di dalam muka surat ini.
+                                </p>
+                            </div>
+
+                            <!-- Rubrik Pemarkahan PS -->
+                            <table class="w-full text-[10px] border border-slate-200">
+                                <thead class="bg-slate-100 font-bold">
+                                    <tr>
+                                        <th class="p-1.5 text-left border-b">Kriteria Pemarkahan (Rubrik PS)</th>
+                                        <th class="p-1.5 text-right border-b">Markah</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-200">
+                                    <tr><td class="p-1.5">1. Format Dokumen &amp; Susun Atur</td><td class="p-1.5 text-right font-bold">27 / 30</td></tr>
+                                    <tr><td class="p-1.5">2. Ketepatan Formula &amp; Jadual</td><td class="p-1.5 text-right font-bold">36 / 40</td></tr>
+                                    <tr><td class="p-1.5">3. Kekemasan &amp; Ketepatan Masa</td><td class="p-1.5 text-right font-bold">25 / 30</td></tr>
+                                    <tr class="bg-emerald-50 font-extrabold"><td class="p-1.5">JUMLAH MARKAH TUGASAN</td><td class="p-1.5 text-right text-emerald-800">88 / 100</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-200 flex justify-between text-[10px] text-slate-400">
+                            <span>Disemak oleh PS • 14/10/2026</span>
+                            <span>Halaman 7</span>
+                        </div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- HALAMAN 8: PEMBAHAGI BAHAGIAN C — UJIAN TEORI             -->
+                    <!-- ========================================================= -->
+                    <div class="page bg-gradient-to-br from-amber-50 via-white to-amber-100 p-7 flex flex-col justify-between relative">
+                        <div class="absolute right-0 top-40 bg-amber-700 text-white text-[10px] font-extrabold tracking-widest uppercase py-2 px-3 rounded-l-lg shadow">
+                            BAHAGIAN C
+                        </div>
+                        <div class="my-auto text-center">
+                            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-amber-700 text-white flex items-center justify-center text-3xl shadow-md">📄</div>
+                            <p class="text-xs font-bold tracking-[0.25em] text-amber-800 uppercase">Pembahagi Evidens 3</p>
+                            <h2 class="text-2xl font-black text-amber-950 mt-1">UJIAN TEORI</h2>
+                            <div class="w-12 h-1 bg-amber-600 mx-auto my-3 rounded-full"></div>
+                            <p class="text-xs text-slate-600 max-w-xs mx-auto leading-relaxed">
+                                Mengandungi skrip penuh bagi <strong>2 Set Ujian Teori</strong> yang dilaksanakan di dalam dewan peperiksaan dengan kawalan Kod PIN Sesi dan Anti-AI SAS.
+                            </p>
+                            <div class="mt-5 inline-flex flex-col gap-1.5 text-left text-[11px] bg-white/90 border border-amber-200 rounded-xl p-3.5 shadow-sm">
+                                <span>✓ <strong>Ujian Teori 1:</strong> Modul 1 &amp; 2 (85%)</span>
+                                <span>✓ <strong>Ujian Teori 2:</strong> Modul 3 &amp; 4 (90%)</span>
+                            </div>
+                        </div>
+                        <div class="text-right text-[10px] text-amber-800/60 font-semibold">Halaman 8</div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- HALAMAN 9: EVIDENS UJIAN TEORI 1                          -->
+                    <!-- ========================================================= -->
+                    <div class="page p-6 flex flex-col justify-between text-slate-800">
+                        <div>
+                            <div class="flex justify-between items-start border-b-2 border-amber-800 pb-2 mb-3">
+                                <div>
+                                    <span class="text-[9px] font-bold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-900">Evidens SAS • Ujian Teori 1</span>
+                                    <h3 class="text-xs font-extrabold mt-1">UJIAN TEORI 1 (MODUL 1 – 2)</h3>
+                                    <p class="text-[10px] text-slate-500">Tarikh: 02/11/2026 • Kod PIN Sesi: 4829</p>
+                                </div>
+                                <div class="text-right border-2 border-emerald-600 rounded-lg px-2.5 py-1 bg-emerald-50">
+                                    <p class="text-[8px] font-bold text-emerald-800 uppercase">Markah</p>
+                                    <p class="text-sm font-black text-emerald-700 leading-none">34/40</p>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2 text-[10px]">
+                                <div class="p-2.5 rounded-lg border border-slate-200 bg-white">
+                                    <p class="font-bold">1. Fungsi utama papan induk (motherboard) di dalam unit sistem ialah:</p>
+                                    <p class="mt-1 text-emerald-800">Jawapan: <strong>A. Menghubungkan semua komponen perkakasan</strong> — ✓ BETUL</p>
+                                </div>
+                                <div class="p-2.5 rounded-lg border border-slate-200 bg-white">
+                                    <p class="font-bold">2. Format fail manakah yang paling sesuai untuk perkongsian dokumen rasmi tanpa mengubah susun atur?</p>
+                                    <p class="mt-1 text-emerald-800">Jawapan: <strong>C. Portable Document Format (.PDF)</strong> — ✓ BETUL</p>
+                                </div>
+                                <div class="p-2.5 rounded-lg border border-slate-200 bg-white">
+                                    <p class="font-bold">3. Kekunci pintas untuk menyalin (copy) teks dalam Windows ialah:</p>
+                                    <p class="mt-1 text-emerald-800">Jawapan: <strong>B. Ctrl + C</strong> — ✓ BETUL</p>
+                                </div>
+                                <p class="text-center text-slate-400 italic py-2">... (Skrip penuh 40 soalan dijana automatik daripada SAS) ...</p>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-200 flex justify-between text-[10px] text-slate-400">
+                            <span class="text-emerald-700 font-semibold">🛡️ Bersih • Disahkan PS &amp; PVS</span>
+                            <span>Halaman 9</span>
+                        </div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- HALAMAN 10: EVIDENS UJIAN TEORI 2                         -->
+                    <!-- ========================================================= -->
+                    <div class="page p-6 flex flex-col justify-between text-slate-800">
+                        <div>
+                            <div class="flex justify-between items-start border-b-2 border-amber-800 pb-2 mb-3">
+                                <div>
+                                    <span class="text-[9px] font-bold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-900">Evidens SAS • Ujian Teori 2</span>
+                                    <h3 class="text-xs font-extrabold mt-1">UJIAN TEORI 2 (MODUL 3 – 4)</h3>
+                                    <p class="text-[10px] text-slate-500">Tarikh: 24/11/2026 • Kod PIN Sesi: 9104</p>
+                                </div>
+                                <div class="text-right border-2 border-emerald-600 rounded-lg px-2.5 py-1 bg-emerald-50">
+                                    <p class="text-[8px] font-bold text-emerald-800 uppercase">Markah</p>
+                                    <p class="text-sm font-black text-emerald-700 leading-none">36/40</p>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2 text-[10px]">
+                                <div class="p-2.5 rounded-lg border border-slate-200 bg-white">
+                                    <p class="font-bold">1. Apakah fungsi formula =SUM(B2:B10) dalam perisian hamparan elektronik?</p>
+                                    <p class="mt-1 text-emerald-800">Jawapan: <strong>D. Menjumlahkan nilai dari sel B2 hingga B10</strong> — ✓ BETUL</p>
+                                </div>
+                                <div class="p-2.5 rounded-lg border border-slate-200 bg-white">
+                                    <p class="font-bold">2. Protokol keselamatan yang menyulitkan sambungan laman web dikenali sebagai:</p>
+                                    <p class="mt-1 text-emerald-800">Jawapan: <strong>A. HTTPS</strong> — ✓ BETUL</p>
+                                </div>
+                                <div class="p-2.5 rounded-lg border border-slate-200 bg-white">
+                                    <p class="font-bold">3. Perkhidmatan simpanan fail dalam talian secara awan (cloud) membolehkan:</p>
+                                    <p class="mt-1 text-emerald-800">Jawapan: <strong>C. Akses dan sandaran data dari pelbagai peranti</strong> — ✓ BETUL</p>
+                                </div>
+                                <p class="text-center text-slate-400 italic py-2">... (Skrip penuh 40 soalan dijana automatik daripada SAS) ...</p>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-200 flex justify-between text-[10px] text-slate-400">
+                            <span class="text-emerald-700 font-semibold">🛡️ Bersih • Disahkan PS &amp; PVS</span>
+                            <span>Halaman 10</span>
+                        </div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- HALAMAN 11: REKOD AUDIT & VERIFIKASI SISTEM               -->
+                    <!-- ========================================================= -->
+                    <div class="page p-6 flex flex-col justify-between text-slate-800">
+                        <div>
+                            <div class="border-b-2 border-slate-800 pb-2 mb-4">
+                                <p class="text-[10px] font-bold text-slate-500 uppercase">Jejak Audit Digital</p>
+                                <h3 class="text-sm font-extrabold">PERAKUAN INTEGRITI &amp; VERIFIKASI</h3>
+                            </div>
+
+                            <div class="space-y-3 text-[11px]">
+                                <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                                    <p class="font-bold text-blue-900">1. Pengesahan Pengajar Subjek (PS)</p>
+                                    <p class="text-slate-600 mt-0.5">Semua evidens Kuiz, Tugasan dan Ujian Teori telah disemak dan menepati silibus UIT 1111.</p>
+                                    <p class="text-[10px] text-slate-400 mt-1">Cap Masa: 28 Nov 2026, 10:14 PG</p>
+                                </div>
+
+                                <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                                    <p class="font-bold text-emerald-900">2. Verifikasi Pegawai Verifikasi Subjek (PVS)</p>
+                                    <p class="text-slate-600 mt-0.5">Rekod e-Portfolio lengkap, markah selaras dengan skema dan disahkan sahih.</p>
+                                    <p class="text-[10px] text-slate-400 mt-1">Cap Masa: 30 Nov 2026, 02:45 PTG</p>
+                                </div>
+
+                                <div class="p-3 bg-indigo-50 border border-indigo-200 rounded-xl">
+                                    <p class="font-bold text-indigo-900">3. Catatan Audit / Pemantauan (Jika Ada)</p>
+                                    <p class="text-indigo-800/80 italic mt-0.5">"Susunan evidens digital sangat kemas dan mudah diaudit."</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-200 flex justify-between text-[10px] text-slate-400">
+                            <span>ID e-Portfolio: EP-2026-UIT1111-0507</span>
+                            <span>Halaman 11</span>
+                        </div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- HALAMAN 12: KULIT BELAKANG (HARDCOVER)                    -->
+                    <!-- ========================================================= -->
+                    <div class="page kulit-keras text-white relative" data-density="hard">
+                        <div class="absolute inset-y-0 right-0 w-6 jalur-tulang border-l border-white/15"></div>
+                        <div class="h-full pl-6 pr-9 py-8 flex flex-col items-center justify-between text-center">
+                            <div class="w-full border-t border-amber-300/30 pt-4">
+                                <p class="text-[10px] tracking-[0.2em] text-amber-300/80 uppercase">Sistem Penilaian Digital Berpusat</p>
+                            </div>
+
+                            <div class="space-y-3">
+                                <div class="w-16 h-16 mx-auto rounded-full border-2 border-amber-400/70 bg-amber-400/10 flex items-center justify-center text-2xl">
+                                    ✓
+                                </div>
+                                <p class="text-sm font-extrabold tracking-widest uppercase text-amber-300">Disahkan Secara Digital</p>
+                                <p class="text-[11px] text-blue-200 max-w-[230px] leading-relaxed">
+                                    Dokumen e-Portfolio ini dijana dan dipelihara dalam pangkalan data rasmi IKTBN Chembong.
+                                </p>
+                            </div>
+
+                            <div class="w-full border-t border-white/15 pt-4 text-[10px] text-blue-200/80">
+                                <p class="font-bold text-white">IKTBN CHEMBONG, NEGERI SEMBILAN</p>
+                                <p class="mt-0.5">sas.is.iktbnchembong.com</p>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <button onclick="selakSeterus()" title="Halaman Seterusnya"
+                class="hidden sm:flex shrink-0 w-11 h-11 rounded-full bg-slate-800/80 hover:bg-blue-700 text-white border border-slate-600 items-center justify-center shadow-lg transition text-lg font-bold">
+                ›
+            </button>
+        </div>
+
+        <!-- Butang Kawalan Bawah (Khusus Telefon Pintar) -->
+        <div class="flex sm:hidden items-center justify-center gap-4 mt-5">
+            <button onclick="selakSebelum()" class="bg-slate-800 active:bg-blue-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl border border-slate-600">
+                ← Sebelum
+            </button>
+            <button onclick="selakSeterus()" class="bg-blue-700 active:bg-blue-800 text-white text-xs font-bold px-5 py-2.5 rounded-xl shadow">
+                Seterusnya →
+            </button>
+        </div>
+    </main>
+
+    <script>
+        // =========================================================
+        // 1. TETAPAN LOGO RASMI (Tampal pautan logo di sini nanti)
+        // =========================================================
+        const LOGO_RASMI_URL = ''; // Contoh: 'https://aigndndoujdcngtwsusg.supabase.co/storage/v1/object/public/image/logo-kbs.png'
+
+        if (LOGO_RASMI_URL) {
+            const img = document.getElementById('logo-kulit');
+            img.src = LOGO_RASMI_URL;
+            img.classList.remove('hidden');
+            document.getElementById('logo-placeholder').classList.add('hidden');
+        }
+
+        // =========================================================
+        // 2. ENJIN BUNYI SELAK KERTAS (WEB AUDIO API — TANPA MP3)
+        // =========================================================
+        let audioCtx = null;
+        let bunyiAktif = true;
+
+        function mainBunyiSelak() {
+            if (!bunyiAktif) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!audioCtx) audioCtx = new AudioCtx();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+
+                const tempoh = 0.28;
+                const kadar = audioCtx.sampleRate;
+                const saiz = Math.floor(kadar * tempoh);
+                const buffer = audioCtx.createBuffer(1, saiz, kadar);
+                const data = buffer.getChannelData(0);
+
+                for (let i = 0; i < saiz; i++) {
+                    const t = i / saiz;
+                    const bentuk = Math.sin(t * Math.PI) * Math.pow(1 - t, 0.75);
+                    data[i] = (Math.random() * 2 - 1) * bentuk * 0.45;
+                }
+
+                const sumber = audioCtx.createBufferSource();
+                sumber.buffer = buffer;
+
+                const penapis = audioCtx.createBiquadFilter();
+                penapis.type = 'bandpass';
+                penapis.frequency.setValueAtTime(1500, audioCtx.currentTime);
+                penapis.frequency.exponentialRampToValueAtTime(620, audioCtx.currentTime + tempoh);
+                penapis.Q.value = 0.85;
+
+                const kekuatan = audioCtx.createGain();
+                kekuatan.gain.setValueAtTime(0.01, audioCtx.currentTime);
+                kekuatan.gain.linearRampToValueAtTime(0.55, audioCtx.currentTime + 0.04);
+                kekuatan.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + tempoh);
+
+                sumber.connect(penapis);
+                penapis.connect(kekuatan);
+                kekuatan.connect(audioCtx.destination);
+                sumber.start();
+            } catch (e) {}
+        }
+
+        function tukarBunyi() {
+            bunyiAktif = !bunyiAktif;
+            const btn = document.getElementById('btn-bunyi');
+            if (bunyiAktif) {
+                btn.innerText = '🔊 Bunyi: ON';
+                btn.className = 'bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold px-3 py-1.5 rounded-lg transition';
+                mainBunyiSelak();
+            } else {
+                btn.innerText = '🔇 Senyap';
+                btn.className = 'bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-600 text-xs font-bold px-3 py-1.5 rounded-lg transition';
+            }
+        }
+
+        // =========================================================
+        // 3. INISIALISASI FLIPBOOK INTERAKTIF (StPageFlip)
+        // =========================================================
+        let pageFlip = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const elBuku = document.getElementById('buku-eportfolio');
+            pageFlip = new St.PageFlip(elBuku, {
+                width: 450,
+                height: 620,
+                size: 'stretch',
+                minWidth: 300,
+                maxWidth: 520,
+                minHeight: 420,
+                maxHeight: 700,
+                maxShadowOpacity: 0.48,
+                showCover: true,
+                usePortrait: true,
+                mobileScrollSupport: false,
+                flippingTime: 750
+            });
+
+            pageFlip.loadFromHTML(document.querySelectorAll('#buku-eportfolio .page'));
+
+            pageFlip.on('flip', (e) => {
+                mainBunyiSelak();
+                kemaskiniInfoHalaman(e.data);
+            });
+
+            kemaskiniInfoHalaman(0);
+        });
+
+        function kemaskiniInfoHalaman(indeks) {
+            const jumlah = pageFlip ? pageFlip.getPageCount() : 12;
+            document.getElementById('info-halaman').innerText = `Hal. ${indeks + 1} / ${jumlah}`;
+        }
+
+        function selakSebelum() {
+            if (pageFlip) pageFlip.flipPrev();
+        }
+
+        function selakSeterus() {
+            if (pageFlip) pageFlip.flipNext();
+        }
+
+        function lompatHalaman(indeks) {
+            if (pageFlip) pageFlip.flip(indeks);
+        }
+
+        // Sokongan kekunci anak panah kiri / kanan di PC
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') selakSeterus();
+            if (e.key === 'ArrowLeft') selakSebelum();
+        });
+    </script>
+</body>
+</html>
