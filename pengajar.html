@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SAS • Studio Pengajar & Agihan CPKK — IKTBN Chembong</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { background-color: #f1f5f9; color: #0f172a; }
+    .skrol-nipis::-webkit-scrollbar { width: 6px; height: 6px; }
+    .skrol-nipis::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- HEADER UTAMA TANPA SIDEBAR -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <img src="https://aigndndoujdcngtwsusg.supabase.co/storage/v1/object/public/image/kbs-logo.png" class="h-9 w-auto bg-white rounded-lg p-1 object-contain" alt="KBS">
+        <div>
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight">SAS • PORTAL PENGAJAR &amp; STUDIO SOALAN</h1>
+          <p class="text-[11px] text-slate-400">IKTBN Chembong • Subjek Umum (PS &amp; PVS) &amp; Kawalan Agihan CPKK</p>
+        </div>
+      </div>
+
+      <!-- Navigasi Tab Atas -->
+      <nav id="nav-utama" class="hidden flex flex-wrap items-center gap-1.5">
+        <button type="button" id="tab-utama-tugasan" onclick="tukarTabUtama('tugasan')"
+          class="bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">
+          📋 Tugasan Saya
+        </button>
+        <button type="button" id="tab-utama-cpkk" onclick="tukarTabUtama('cpkk')"
+          class="hidden bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3.5 py-2 rounded-xl transition">
+          ⚙️ Agihan &amp; Takwim CPKK
+        </button>
+        <button type="button" onclick="bukaModalTandatangan()"
+          class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3 py-2 rounded-xl transition">
+          ✍️ Tandatangan
+        </button>
+        <a href="index.html" class="bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold px-3 py-2 rounded-xl border border-slate-700">
+          🏠 Portal Utama
+        </a>
+      </nav>
+
+      <!-- Profil Kanan -->
+      <div id="kotak-profil-kanan" class="hidden flex items-center gap-3">
+        <div class="text-right">
+          <p id="nama-pegawai-header" class="text-xs font-extrabold text-white">-</p>
+          <p id="peranan-pegawai-header" class="text-[10px] text-emerald-400 font-bold uppercase">-</p>
+        </div>
+        <button type="button" onclick="logKeluar()" class="bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-xs font-bold px-3 py-1.5 rounded-lg transition">
+          Keluar
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- SKRIN LOG MASUK / SEMAKAN SESI -->
+    <section id="skrin-auth" class="max-w-md mx-auto bg-white rounded-2xl shadow-md border border-slate-200 p-7 text-center space-y-4 my-12">
+      <div class="w-14 h-14 rounded-2xl bg-blue-50 text-blue-800 flex items-center justify-center text-2xl mx-auto font-bold">🎓</div>
+      <h2 class="text-lg font-extrabold text-slate-900">Log Masuk Portal Pengajar (PS / PVS / CPKK)</h2>
+      <p id="mesej-auth" class="text-xs text-slate-500 leading-relaxed">Gunakan akaun Google rasmi yang didaftarkan oleh CPKK untuk mengakses Tugasan Mengajar, Studio Bank Soalan &amp; Semakan AI.</p>
+      <button type="button" id="btn-login-google" onclick="logMasukGoogle()"
+        class="w-full bg-blue-800 hover:bg-blue-900 text-white text-xs font-extrabold py-3 px-4 rounded-xl shadow transition">
+        🔐 Log Masuk dengan Google
+      </button>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PANEL 1: TUGASAN SAYA (SENARAI KAD SUBJEK MENGIKUT PERANAN PS/PVS/PP) -->
+    <!-- ===================================================================== -->
+    <section id="panel-utama-tugasan" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p id="info-sesi-semasa" class="text-xs font-extrabold text-blue-900 uppercase">📅 SESI SEMASA • MINGGU 1 / 20</p>
+          <p class="text-xs text-slate-500 mt-0.5">Klik mana-mana kad subjek di bawah untuk membuka Takwim 6 Penilaian, Studio Bank Soalan &amp; Senarai Pelajar.</p>
+        </div>
+        <div id="ringkasan-beban-tugas" class="flex flex-wrap gap-2 text-xs font-bold"></div>
+      </div>
+
+      <div id="grid-kad-tugasan" class="grid md:grid-cols-2 gap-5"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PANEL 2: RUANG KERJA SUBJEK (DIBUKA APABILA KLIK KAD SUBJEK)          -->
+    <!-- ===================================================================== -->
+    <section id="panel-ruang-subjek" class="hidden space-y-5">
+      <!-- Bar Atas Subjek Aktif -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" onclick="kembaliKeTugasanSaya()"
+            class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold px-3.5 py-2 rounded-xl transition">
+            ← Tugasan Saya
+          </button>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="lencana-peranan-aktif" class="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded bg-blue-100 text-blue-800">PS</span>
+              <h2 id="tajuk-subjek-aktif" class="text-sm sm:text-base font-extrabold text-slate-900">-</h2>
+            </div>
+            <p id="subtajuk-subjek-aktif" class="text-xs text-slate-500">-</p>
+          </div>
+        </div>
+
+        <!-- 3 Sub-Tab Ruang Kerja -->
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" id="subtab-btn-takwim" onclick="tukarSubTab('takwim')"
+            class="bg-blue-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">
+            📅 Kelas &amp; Takwim 6 Penilaian
+          </button>
+          <button type="button" id="subtab-btn-studio" onclick="tukarSubTab('studio')"
+            class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-xl transition">
+            📝 Bank Soalan &amp; Bina Set
+          </button>
+          <button type="button" id="subtab-btn-semak" onclick="tukarSubTab('semak')"
+            class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-xl transition">
+            🤖 Semakan AI &amp; Pengesahan
+          </button>
+        </div>
+      </div>
+
+      <!-- SUB-PANEL 2A: GARIS MASA 6 PENILAIAN & MATRIKS PELAJAR -->
+      <div id="subpanel-takwim" class="space-y-5">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900 uppercase">Garis Masa 6 Penilaian Subjek Umum (Auto-Takwim 20 Minggu • Isnin–Jumaat)</h3>
+            <p class="text-xs text-slate-500">Tarikh cadangan dikunci mengikut hari kuliah kelas &amp; dianjak secara automatik jika bertembung cuti umum.</p>
+          </div>
+          <div id="grid-enam-elemen" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900 uppercase">Senarai Pelajar &amp; Matriks Markah Kelas</h3>
+              <p id="info-bil-pelajar" class="text-xs text-slate-500">Memuatkan senarai pelajar...</p>
+            </div>
+            <input type="text" id="cari-pelajar-matriks" oninput="lukisMatriksPelajar()" placeholder="🔍 Cari nama atau No. MyKad..."
+              class="border rounded-xl px-3.5 py-2 text-xs w-64">
+          </div>
+          <div class="overflow-x-auto skrol-nipis">
+            <table class="w-full text-xs border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 border-y border-slate-200 text-left">
+                  <th class="py-2.5 px-3 font-extrabold">Nama Pelajar &amp; MyKad</th>
+                  <th class="py-2.5 px-2 text-center font-extrabold">Kuiz 1</th>
+                  <th class="py-2.5 px-2 text-center font-extrabold">Ujian 1</th>
+                  <th class="py-2.5 px-2 text-center font-extrabold">Tugasan</th>
+                  <th class="py-2.5 px-2 text-center font-extrabold">Kuiz 2</th>
+                  <th class="py-2.5 px-2 text-center font-extrabold">OA</th>
+                  <th class="py-2.5 px-2 text-center font-extrabold">Ujian 2</th>
+                  <th class="py-2.5 px-3 text-center font-extrabold">Portfolio D1C(a)</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-matriks-pelajar" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-PANEL 2B: STUDIO BANK SOALAN INDUK & PEMBINA SET (ANTI-PERTINDIHAN) -->
+      <div id="subpanel-studio" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="bukaModalAiNota()"
+              class="bg-purple-700 hover:bg-purple-800 text-white text-xs font-extrabold px-3.5 py-2.5 rounded-xl shadow-sm transition">
+              ✨ Jana Soalan dari Nota/WIM PDF (AI)
+            </button>
+            <button type="button" onclick="bukaModalImportLama()"
+              class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold px-3.5 py-2.5 rounded-xl shadow-sm transition">
+              📤 Import Kertas Lama (PDF/Gambar/Word)
+            </button>
+            <button type="button" onclick="bukaModalSoalanManual()"
+              class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold px-3.5 py-2.5 rounded-xl shadow-sm transition">
+              ➕ Soalan Baharu
+            </button>
+          </div>
+          <div class="flex items-center gap-2 flex-1 sm:flex-initial">
+            <input type="text" id="cari-bank-soalan" oninput="lukisKolamBank()" placeholder="🔍 Cari kata kunci atau topik..."
+              class="border rounded-xl px-3.5 py-2 text-xs w-full sm:w-64">
+          </div>
+        </div>
+
+        <div class="grid lg:grid-cols-12 gap-5 items-start">
+          <!-- KIRI: KOLAM BANK SOALAN INDUK -->
+          <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900 uppercase">Kolam Bank Soalan Induk (<span id="label-kod-bank">-</span>)</h3>
+                <p class="text-[11px] text-slate-500">Dikongsi merentas kelas bagi subjek yang sama • Dilindungi Perisai Anti-Pertindihan</p>
+              </div>
+              <span id="kiraan-bank-tersedia" class="text-xs font-extrabold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">0 Soalan</span>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5 text-[11px] font-bold" id="bar-penapis-bank">
+              <button type="button" onclick="setTapisBank('SEMUA')" data-tapis="SEMUA" class="pil-bank bg-blue-800 text-white px-3 py-1 rounded-full">Semua</button>
+              <button type="button" onclick="setTapisBank('MUDAH')" data-tapis="MUDAH" class="pil-bank bg-slate-100 text-slate-700 px-3 py-1 rounded-full">Mudah</button>
+              <button type="button" onclick="setTapisBank('SEDERHANA')" data-tapis="SEDERHANA" class="pil-bank bg-slate-100 text-slate-700 px-3 py-1 rounded-full">Sederhana</button>
+              <button type="button" onclick="setTapisBank('SUKAR')" data-tapis="SUKAR" class="pil-bank bg-slate-100 text-slate-700 px-3 py-1 rounded-full">Sukar</button>
+              <button type="button" onclick="setTapisBank('MCQ')" data-tapis="MCQ" class="pil-bank bg-slate-100 text-slate-700 px-3 py-1 rounded-full">Objektif (MCQ)</button>
+              <button type="button" onclick="setTapisBank('STRUKTUR_TEKS')" data-tapis="STRUKTUR_TEKS" class="pil-bank bg-slate-100 text-slate-700 px-3 py-1 rounded-full">Tulisan/Laporan</button>
+              <button type="button" onclick="setTapisBank('LUKISAN_KANVAS')" data-tapis="LUKISAN_KANVAS" class="pil-bank bg-slate-100 text-slate-700 px-3 py-1 rounded-full">Lakaran</button>
+              <button type="button" onclick="setTapisBank('TULISAN_GAMBAR')" data-tapis="TULISAN_GAMBAR" class="pil-bank bg-slate-100 text-slate-700 px-3 py-1 rounded-full">Kamera/PDF</button>
+            </div>
+
+            <div id="senarai-kolam-bank" class="space-y-3 max-h-[680px] overflow-y-auto skrol-nipis pr-1"></div>
+          </div>
+
+          <!-- KANAN: BAKUL SET PENILAIAN & JSU + AUDIT AI -->
+          <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border-2 border-indigo-100 p-5 space-y-4 sticky top-20">
+            <div class="border-b pb-3 space-y-2">
+              <div class="flex justify-between items-center gap-2">
+                <label class="text-[11px] font-extrabold uppercase text-indigo-900">Bakul Elemen Penilaian Aktif:</label>
+                <button type="button" onclick="autoPilihIkutJsu()" class="text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 px-2.5 py-1 rounded-lg">
+                  🎲 Auto-Pilih JSU
+                </button>
+              </div>
+              <select id="pilih-bakul-elemen" onchange="tukarBakulElemen()"
+                class="w-full border-2 border-indigo-200 rounded-xl px-3 py-2 text-xs font-extrabold bg-indigo-50/40">
+                <option value="KUIZ_1">1. KUIZ 1</option>
+                <option value="UJIAN_1">2. UJIAN 1</option>
+                <option value="TUGASAN">3. TUGASAN</option>
+                <option value="KUIZ_2">4. KUIZ 2</option>
+                <option value="OA">5. OA (OTHERS ASSESSMENT — LAPORAN)</option>
+                <option value="UJIAN_2">6. UJIAN 2</option>
+              </select>
+            </div>
+
+            <div class="bg-slate-50 border rounded-xl p-3.5 space-y-2">
+              <div class="flex justify-between items-center text-xs font-extrabold">
+                <span id="teks-jumlah-markah-set">Jumlah: 0 Markah (0 Soalan)</span>
+                <button type="button" id="btn-audit-ai" onclick="auditKualitiSetAI()"
+                  class="bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold px-3 py-1 rounded-lg shadow-sm">
+                  🛡️ Audit Petunjuk AI
+                </button>
+              </div>
+              <div id="pecahan-jsu-set" class="flex flex-wrap gap-1.5 text-[10px] font-bold"></div>
+            </div>
+
+            <div id="kotak-hasil-audit-ai" class="hidden border-2 border-purple-300 bg-purple-50 rounded-xl p-3.5 space-y-2 text-xs"></div>
+
+            <div id="senarai-bakul-set" class="space-y-2 max-h-80 overflow-y-auto skrol-nipis pr-1"></div>
+
+            <div class="border-t pt-3 space-y-3">
+              <div class="grid grid-cols-3 gap-2 text-xs">
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-500 mb-1">Masa (Minit)</label>
+                  <input type="number" id="set-masa-minit" value="45" min="5" max="240" class="w-full border rounded-lg px-2.5 py-1.5 font-bold">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-500 mb-1">PIN Sesi</label>
+                  <div class="flex gap-1">
+                    <input type="text" id="set-pin-sesi" placeholder="PIN" class="w-full border rounded-lg px-2 py-1.5 font-mono font-bold uppercase text-center">
+                    <button type="button" onclick="document.getElementById('set-pin-sesi').value = Math.floor(1000+Math.random()*9000)" class="bg-amber-100 px-2 rounded-lg">🎲</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-500 mb-1">Status Kertas</label>
+                  <label class="flex items-center justify-center gap-1.5 border rounded-lg py-1.5 bg-slate-50 font-extrabold cursor-pointer">
+                    <input type="checkbox" id="set-status-aktif" class="accent-emerald-600"> Buka Sesi
+                  </label>
+                </div>
+              </div>
+              <button type="button" onclick="simpanTetapanBakulSet()"
+                class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold py-2.5 rounded-xl shadow transition">
+                💾 Simpan &amp; Kemas Kini Set Penilaian
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-PANEL 2C: MEJA SEMAKAN AI (PS) & VERIFIKASI (PVS) -->
+      <div id="subpanel-semak" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+          <div class="flex flex-wrap justify-between items-center gap-3 border-b pb-3">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900 uppercase">Meja Semakan Berbantu AI (PS) &amp; Verifikasi Kedua (PVS)</h3>
+              <p class="text-xs text-slate-500">Semak jawapan tulisan pendek, lakaran kanvas, serta laporan penulisan Tugasan / OA berpandukan skema pengajar.</p>
+            </div>
+            <select id="tapis-semak-elemen" onchange="muatSenaraiUntukSemakan()" class="border rounded-xl px-3 py-2 text-xs font-bold bg-slate-50">
+              <option value="SEMUA">Semua Elemen (6 Penilaian)</option>
+              <option value="KUIZ_1">Kuiz 1</option>
+              <option value="UJIAN_1">Ujian 1</option>
+              <option value="TUGASAN">Tugasan</option>
+              <option value="KUIZ_2">Kuiz 2</option>
+              <option value="OA">OA (Others Assessment)</option>
+              <option value="UJIAN_2">Ujian 2</option>
+            </select>
+          </div>
+          <div id="senarai-rekod-semakan" class="space-y-3"></div>
+        </div>
+
+        <div id="kotak-skrip-individu" class="hidden bg-white rounded-2xl shadow-md border-2 border-blue-200 p-5 space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PANEL 3: KAWALAN PENTADBIR CPKK (AGIHAN PENGAJAR & TAKWIM 20 MINGGU)  -->
+    <!-- ===================================================================== -->
+    <section id="panel-utama-cpkk" class="hidden space-y-6">
+      <!-- Bar Kunci Gemini AI Pantas CPKK -->
+      <div class="bg-purple-50/80 border border-purple-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-extrabold text-purple-950">🤖 Kunci Gemini AI (Google AI Studio — Free Tier)</p>
+          <p id="status-kunci-cpkk" class="text-[11px] text-purple-800">Menyemak kunci tersimpan...</p>
+        </div>
+        <div class="flex items-center gap-2 flex-1 sm:flex-initial">
+          <input type="password" id="cpkk-input-gemini" placeholder="AIzaSy..." class="border rounded-xl px-3 py-2 text-xs font-mono bg-white w-56">
+          <button type="button" onclick="simpanKunciGeminiCpkk()" class="bg-purple-700 hover:bg-purple-800 text-white text-xs font-extrabold px-4 py-2 rounded-xl shadow">
+            Simpan Kunci
+          </button>
+        </div>
+      </div>
+
+      <!-- Kad Takwim 20 Minggu & Cuti Umum -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-3 border-b pb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900 uppercase">📅 Tetapan Takwim Latihan 20 Minggu &amp; Kalendar Cuti (Isnin–Jumaat)</h2>
+            <p class="text-xs text-slate-500">Sabtu &amp; Ahad dikunci automatik. Tarikh cuti umum akan menganjakkan cadangan tarikh penilaian ke minggu berikutnya.</p>
+          </div>
+          <label class="bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 text-xs font-extrabold px-3.5 py-2 rounded-xl cursor-pointer">
+            🤖 Muat Naik Kalendar Tahunan (Ekstrak Cuti AI)
+            <input type="file" accept="image/*,application/pdf" class="hidden" onchange="ekstrakCutiKalendarAI(event)">
+          </label>
+        </div>
+
+        <div class="grid sm:grid-cols-4 gap-3 items-end">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nama Sesi Pengajian</label>
+            <input type="text" id="cpkk-label-sesi" placeholder="Contoh: SESI 2/2026 (JULAI - DISEMBER)" class="w-full border rounded-xl px-3 py-2 text-xs font-bold uppercase">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tarikh Isnin Minggu 1</label>
+            <input type="date" id="cpkk-tarikh-mula" class="w-full border rounded-xl px-3 py-2 text-xs font-bold">
+          </div>
+          <div>
+            <button type="button" onclick="simpanTakwimSemester()" class="w-full bg-blue-800 hover:bg-blue-900 text-white text-xs font-extrabold py-2.5 rounded-xl shadow">
+              💾 Simpan Takwim 20 Minggu
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 border rounded-xl p-3.5 space-y-2.5">
+          <div class="flex flex-wrap gap-2 items-end">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Tarikh Cuti Umum / Institut</label>
+              <input type="date" id="input-tarikh-cuti" class="border rounded-lg px-2.5 py-1.5 text-xs bg-white">
+            </div>
+            <div class="flex-1 min-w-[200px]">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Keterangan Cuti</label>
+              <input type="text" id="input-nama-cuti" placeholder="Contoh: Hari Kebangsaan / Cuti Pertengahan Semester" class="w-full border rounded-lg px-3 py-1.5 text-xs bg-white">
+            </div>
+            <button type="button" onclick="tambahCutiManual()" class="bg-slate-800 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg">+ Tambah Cuti</button>
+          </div>
+          <div id="senarai-pil-cuti" class="flex flex-wrap gap-1.5 pt-1"></div>
+        </div>
+      </div>
+
+      <!-- Kad Agihan Subjek & Peranan Pengajar -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-3 border-b pb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900 uppercase">👥 Tetapan Agihan Subjek &amp; Peranan Pengajar (PS / PVS / PP)</h2>
+            <p class="text-xs text-slate-500">Satu akaun pengajar boleh memegang peranan PS, PVS dan PP serentak mengikut subjek yang diagihkan.</p>
+          </div>
+          <label id="lbl-ai-jadual" class="bg-purple-700 hover:bg-purple-800 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow cursor-pointer">
+            ✨ Muat Naik Jadual Semester (Auto-Padan AI)
+            <input type="file" accept="image/*,application/pdf" class="hidden" onchange="autoPadanJadualSemesterAI(event)">
+          </label>
+        </div>
+
+        <div class="grid sm:grid-cols-6 gap-3 items-end bg-slate-50 border rounded-xl p-4">
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Nama Pengajar</label>
+            <select id="agih-pegawai" class="w-full border rounded-lg px-2.5 py-2 text-xs font-bold bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Semester</label>
+            <select id="agih-semester" onchange="kemaskiniKunciHariSemester()" class="w-full border rounded-lg px-2.5 py-2 text-xs font-bold bg-white">
+              <option value="1">Sem 1 (Isnin)</option>
+              <option value="2">Sem 2 (Selasa)</option>
+              <option value="3">Sem 3 (Rabu)</option>
+              <option value="4">Sem 4 (Khamis)</option>
+              <option value="5">Sem 5 (Diploma)</option>
+              <option value="6">Sem 6 (Diploma)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Kelas / Kod Kursus</label>
+            <input type="text" id="agih-kursus" list="datalist-kelas-aktif" placeholder="Cth: SAJ03" class="w-full border rounded-lg px-2.5 py-2 text-xs font-bold uppercase bg-white">
+            <datalist id="datalist-kelas-aktif"></datalist>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Kategori</label>
+            <select id="agih-kategori" onchange="kemaskiniPilihanSubjekAgihan()" class="w-full border rounded-lg px-2.5 py-2 text-xs font-bold bg-white">
+              <option value="UMUM_KBS">Subjek Umum (KBS)</option>
+              <option value="TEKNIKAL_JPK">Teknikal NOSS (Ditangguh)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Peranan Tugas</label>
+            <select id="agih-peranan" class="w-full border rounded-lg px-2.5 py-2 text-xs font-bold bg-white">
+              <option value="PS">PS (Pengajar Subjek)</option>
+              <option value="PVS">PVS (Verifikasi Subjek)</option>
+              <option value="PP">PP (Teknikal - Fizikal)</option>
+              <option value="PPD">PPD (Teknikal - Fizikal)</option>
+            </select>
+          </div>
+
+          <div class="sm:col-span-2" id="bekas-agih-subjek-umum">
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Pilih Subjek Umum</label>
+            <select id="agih-subjek-dropdown" class="w-full border rounded-lg px-2.5 py-2 text-xs font-bold bg-white"></select>
+          </div>
+          <div class="sm:col-span-2 hidden" id="bekas-agih-subjek-teknikal">
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Kod &amp; Nama CU Teknikal</label>
+            <input type="text" id="agih-subjek-manual" placeholder="Cth: SAJ03-CU02 SISTEM BREK" class="w-full border rounded-lg px-2.5 py-2 text-xs font-bold uppercase bg-white">
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Hari Kuliah</label>
+            <select id="agih-hari" disabled class="w-full border rounded-lg px-2.5 py-2 text-xs font-bold bg-slate-100">
+              <option value="ISNIN">ISNIN</option>
+              <option value="SELASA">SELASA</option>
+              <option value="RABU">RABU</option>
+              <option value="KHAMIS">KHAMIS</option>
+              <option value="JUMAAT">JUMAAT</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Slot Masa</label>
+            <input type="text" id="agih-masa" value="08:00 - 10:00" class="w-full border rounded-lg px-2.5 py-2 text-xs font-bold bg-white">
+          </div>
+          <div class="sm:col-span-2">
+            <button type="button" onclick="tambahAgihanPengajar()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold py-2.5 px-4 rounded-lg shadow transition">
+              + Simpan Agihan Tugas
+            </button>
+          </div>
+        </div>
+
+        <div id="kotak-draf-agihan-ai" class="hidden border-2 border-purple-300 bg-purple-50 rounded-xl p-4 space-y-3"></div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 border-y text-left">
+                <th class="py-2.5 px-3 font-extrabold">Nama Pengajar</th>
+                <th class="py-2.5 px-3 font-extrabold">Subjek</th>
+                <th class="py-2.5 px-3 font-extrabold">Kelas &amp; Sem</th>
+                <th class="py-2.5 px-3 font-extrabold">Hari &amp; Masa</th>
+                <th class="py-2.5 px-3 font-extrabold">Peranan</th>
+                <th class="py-2.5 px-3 text-right font-extrabold">Tindakan</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-senarai-agihan" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL TAMBAH / SUNTING SOALAN BANK (DENGAN SEMAKAN PERTINDIHAN LIVE) -->
+  <div id="modal-soalan-bank" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-2.5">
+        <h3 id="tajuk-modal-soalan" class="font-extrabold text-base text-slate-900">➕ Tambah Soalan ke Bank Soalan Induk</h3>
+        <button type="button" onclick="tutupModal('modal-soalan-bank')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+
+      <div class="grid sm:grid-cols-3 gap-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Topik / Modul</label>
+          <input type="text" id="inp-bank-topik" value="Topik 1" class="w-full border rounded-lg px-3 py-2 font-bold">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Aras Kesukaran (JSU)</label>
+          <select id="inp-bank-aras" class="w-full border rounded-lg px-3 py-2 font-bold">
+            <option value="MUDAH">Mudah</option>
+            <option value="SEDERHANA" selected>Sederhana</option>
+            <option value="SUKAR">Sukar</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Markah</label>
+          <input type="number" id="inp-bank-markah" value="1" min="1" max="100" class="w-full border rounded-lg px-3 py-2 font-bold">
+        </div>
+      </div>
+
+      <div class="text-xs">
+        <label class="block font-bold text-slate-700 mb-1">Bentuk Jawapan Pelajar</label>
+        <select id="inp-bank-jenis" onchange="tukarBentukJawapanModal()" class="w-full border rounded-lg px-3 py-2 font-bold bg-slate-50">
+          <option value="MCQ">🔘 Objektif Pilihan A, B, C, D (Kuiz / Ujian)</option>
+          <option value="STRUKTUR_TEKS">⌨️ Tulisan Pendek / Laporan Bertulis (Ujian / OA)</option>
+          <option value="LUKISAN_KANVAS">🎨 Lakaran Rajah pada Skrin Kanvas</option>
+          <option value="TULISAN_GAMBAR">📷 Gambar Tulisan Tangan / Fail PDF Laporan (Tugasan / OA)</option>
+        </select>
+      </div>
+
+      <div class="text-xs space-y-1.5">
+        <label class="block font-bold text-slate-700">Teks Soalan / Arahan Tugasan atau OA</label>
+        <textarea id="inp-bank-teks" rows="3" oninput="semakPertindihanSemasaMenaip()" placeholder="Taip teks soalan di sini..." class="w-full border rounded-xl p-3"></textarea>
+        <div id="amaran-taip-bertindih" class="hidden p-2.5 rounded-lg bg-red-50 border border-red-300 text-red-800 text-[11px] font-bold"></div>
+      </div>
+
+      <div class="text-xs">
+        <label class="block font-bold text-slate-700 mb-1">🖼️ Lampirkan Gambar Rajah Soalan (Pilihan — Auto-Compress)</label>
+        <input type="file" id="inp-bank-imej" accept="image/*" class="text-xs">
+      </div>
+
+      <div id="ruang-modal-mcq" class="grid sm:grid-cols-2 gap-2.5 text-xs">
+        <input type="text" id="inp-bank-a" oninput="semakPertindihanSemasaMenaip()" placeholder="Pilihan A" class="border rounded-lg px-3 py-2">
+        <input type="text" id="inp-bank-b" oninput="semakPertindihanSemasaMenaip()" placeholder="Pilihan B" class="border rounded-lg px-3 py-2">
+        <input type="text" id="inp-bank-c" oninput="semakPertindihanSemasaMenaip()" placeholder="Pilihan C" class="border rounded-lg px-3 py-2">
+        <input type="text" id="inp-bank-d" oninput="semakPertindihanSemasaMenaip()" placeholder="Pilihan D" class="border rounded-lg px-3 py-2">
+        <div class="sm:col-span-2 flex items-center gap-2">
+          <span class="font-bold text-emerald-800">Skema Jawapan Betul:</span>
+          <select id="inp-bank-betul" class="border-2 border-emerald-400 bg-emerald-50 rounded-lg px-3 py-1.5 font-extrabold">
+            <option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="ruang-modal-rubrik" class="hidden text-xs">
+        <label class="block font-bold text-purple-900 mb-1">🤖 Skema Jawapan / Kriteria Rubrik (Panduan Semakan AI untuk Tulisan/Lakaran/OA)</label>
+        <textarea id="inp-bank-rubrik" rows="3" placeholder="Masukkan kata kunci isi jawapan, komponen lakaran atau pecahan markah laporan OA..." class="w-full border border-purple-300 bg-purple-50/40 rounded-xl p-2.5"></textarea>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t">
+        <button type="button" onclick="tutupModal('modal-soalan-bank')" class="bg-slate-100 text-slate-700 text-xs font-bold px-4 py-2.5 rounded-xl">Batal</button>
+        <button type="button" id="btn-simpan-bank-manual" onclick="simpanSoalanKeBank()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold px-5 py-2.5 rounded-xl shadow">
+          💾 Simpan ke Bank Soalan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL AI JANA SOALAN DARI NOTA / IMPORT KERTAS LAMA -->
+  <div id="modal-ai-bank" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-3xl w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-2.5">
+        <h3 id="tajuk-modal-ai-bank" class="font-extrabold text-base text-purple-950">✨ Pembantu AI Bank Soalan</h3>
+        <button type="button" onclick="tutupModal('modal-ai-bank')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+
+      <div id="borang-ai-nota" class="space-y-3 text-xs">
+        <p class="text-slate-600">Muat naik fail PDF/Gambar <strong>Kertas Penerangan (WIM) / Nota Kuliah</strong> atau <strong>Kertas Soalan Lama</strong>. AI akan membina atau mengekstrak soalan beserta skema jawapan dan menyemak pertindihan dengan Bank Soalan sedia ada.</p>
+        <div class="grid sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border">
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">Pilih Fail PDF / Gambar</label>
+            <input type="file" id="inp-ai-fail-bank" accept="image/*,application/pdf" multiple class="w-full text-xs">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Halaman PDF (Maks 5)</label>
+            <div class="flex items-center gap-1">
+              <input type="number" id="inp-ai-mula" value="1" min="1" class="w-14 border rounded px-2 py-1.5">
+              <span>-</span>
+              <input type="number" id="inp-ai-akhir" value="3" min="1" class="w-14 border rounded px-2 py-1.5">
+            </div>
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Topik Sasaran</label>
+            <input type="text" id="inp-ai-topik" value="Topik 1" class="w-full border rounded-lg px-3 py-2 font-bold">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">Arahan kepada AI</label>
+            <input type="text" id="inp-ai-arahan" value="Bina 5 soalan MCQ dan 1 soalan tulisan pendek berserta skema" class="w-full border rounded-lg px-3 py-2">
+          </div>
+        </div>
+        <div id="ruang-tampal-word-bank" class="hidden space-y-2 pt-2 border-t">
+          <label class="block font-bold text-slate-700">Atau Tampal Teks Soalan daripada MS Word:</label>
+          <textarea id="inp-word-mentah" rows="5" placeholder="Tampal teks soalan daripada MS Word di sini..." class="w-full border rounded-xl p-3 font-mono text-xs"></textarea>
+        </div>
+        <button type="button" id="btn-proses-ai-bank" onclick="prosesAiKeBankSoalan()" class="bg-purple-700 hover:bg-purple-800 text-white font-extrabold px-5 py-2.5 rounded-xl shadow">
+          🤖 Proses dengan Gemini AI Sekarang
+        </button>
+      </div>
+
+      <div id="pratonton-draf-ai-bank" class="hidden space-y-3 border-t pt-3"></div>
+    </div>
+  </div>
+
+  <!-- MODAL TANDATANGAN DIGITAL PENGAJAR -->
+  <div id="modal-tandatangan-pengajar" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="font-extrabold text-base">✍️ Tandatangan Digital Rasmi (PS / PVS / PP)</h3>
+        <button type="button" onclick="tutupModal('modal-tandatangan-pengajar')" class="text-slate-400 text-xl font-bold">&times;</button>
+      </div>
+      <p class="text-xs text-slate-500">Satu tandatangan digunakan secara automatik mengikut peranan kad subjek anda (PS, PVS, PP atau PPD).</p>
+      <div id="pratonton-tt-sedia" class="hidden p-2 bg-emerald-50 border border-emerald-200 rounded-xl text-center">
+        <p class="text-[11px] font-bold text-emerald-800 mb-1">✓ Tandatangan Sedia Ada Tersimpan:</p>
+        <img id="imej-tt-sedia" src="" class="h-12 mx-auto object-contain">
+      </div>
+      <canvas id="kanvas-tt-pengajar" width="380" height="160" class="w-full border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 touch-none cursor-crosshair"></canvas>
+      <div class="flex justify-between gap-2">
+        <button type="button" onclick="bersihKanvasTt()" class="bg-slate-100 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-xl">Padam</button>
+        <button type="button" onclick="simpanTandatanganPengajar()" class="flex-1 bg-blue-800 hover:bg-blue-900 text-white text-xs font-extrabold py-2 rounded-xl shadow">Simpan Tandatangan Baharu</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="sas-pengajar.js"></script>
+</body>
+</html>
