@@ -1,6 +1,7 @@
 // ============================================================================
-// ENJIN UTAMA PORTAL PENGAJAR (PS / PVS / PP) & KAWALAN AGIHAN CPKK
-// Fail: sas-pengajar.js (Dipautkan oleh pengajar.html)
+// ENJIN PORTAL PENGAJAR V2 (ALIRAN 6-LANGKAH PENDAFTARAN KENDIRI & CPKK)
+// 1. Google Sign-In -> 2. Kemaskini Profil -> 3. Pilih Sem/Subjek/Kumpulan
+// 4. CPKK Sahkan -> 5. Masukkan Soalan/Set -> 6. Mulakan Sesi Penilaian
 // ============================================================================
 
 const SUPABASE_URL = 'https://aigndndoujdcngtwsusg.supabase.co';
@@ -22,28 +23,36 @@ const KATA_HENTI = new Set([
   'bukan','satu','dua','tiga','empat','fungsi','utama','maksud','betul','tepat','the','which','what','is','of','to','in','for'
 ]);
 
+const PETA_INDEKS_HARI = { 'ISNIN': 0, 'SELASA': 1, 'RABU': 2, 'KHAMIS': 3, 'JUMAAT': 4 };
+
+let emelPengguna = '';
 let profilPegawai = null;
+let adaGoresanTtBaru = false;
 let takwimSemasa = null;
-let semuaSubjekUmum = [];
-let semuaPegawai = [];
+let semuaSubjekMaster = [];
+let semuaKumpulanMaster = [];
 let semuaPelajarAkaun = [];
 let senaraiTugasanSaya = [];
+let semuaAgihanGlobal = [];
 let agihanAktif = null;
 let kertasMengikutElemen = {};
+let kiraanSoalanKertas = {};
+let kodElemenModalSesi = null;
 let kolamBankSemasa = [];
 let soalanBakulSemasa = [];
 let tapisBankSemasa = 'SEMUA';
 let idSuntingBank = null;
-let modModalAiSemasa = 'NOTA';
 let drafAiBank = [];
-let drafAgihanAi = [];
 let rekodKelasSemasa = [];
 let itemPortfolioKelas = [];
 let jawapanSkripAktif = [];
 let rekodSkripAktif = null;
 
+function bersihkanKp(kp) { return String(kp || '').replace(/[^0-9]/g, ''); }
+function tutupModal(id) { document.getElementById(id)?.classList.add('hidden'); }
+
 // ============================================================================
-// 1. AUTENTIKASI GOOGLE SSO & PEMUATAN DATA AWAL
+// LANGKAH 1: GOOGLE SIGN-IN & PENYEMAKAN STATUS PENGAJAR
 // ============================================================================
 async function logMasukGoogle() {
   await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.href } });
@@ -54,46 +63,97 @@ async function logKeluar() {
   window.location.reload();
 }
 
-async function mulakanStudioPengajar() {
+async function mulakanPortalPengajar() {
   sediaKanvasTandatangan();
   const { data: { session } } = await db.auth.getSession();
   if (!session?.user?.email) return;
 
-  const emel = session.user.email.toLowerCase();
-  const { data: peg } = await db.from('pegawai').select('*').ilike('emel', emel).eq('aktif', true).maybeSingle();
-  if (!peg) {
-    document.getElementById('mesej-auth').innerHTML = `<span class="text-red-600 font-bold">Akses Ditolak:</span> E-mel <strong>${emel}</strong> belum didaftarkan sebagai Pegawai/Pengajar oleh CPKK.`;
+  emelPengguna = session.user.email.toLowerCase();
+
+  // Panggil RPC selamat untuk semak sama ada pelajar, pengajar baharu, atau pengajar sedia ada
+  const { data: statusData, error: rpcErr } = await db.rpc('dapatkan_status_pengajar');
+  if (rpcErr) {
+    document.getElementById('mesej-auth').innerHTML = `<span class="text-red-600 font-bold">Sila jalankan Skrip SQL Fasa 3 (V2) di Supabase terlebih dahulu:</span><br>${rpcErr.message}`;
     return;
   }
 
-  profilPegawai = peg;
+  if (statusData?.adalah_pelajar) {
+    document.getElementById('mesej-auth').innerHTML = `<span class="text-red-600 font-bold">Akses Disekat:</span> Akaun <strong>${emelPengguna}</strong> berdaftar sebagai Pelajar. Sila gunakan <a href="index.html" class="underline text-blue-700 font-bold">Portal Pelajar</a>.`;
+    document.getElementById('btn-login-google').classList.add('hidden');
+    return;
+  }
+
+  profilPegawai = statusData?.profil || null;
+
   document.getElementById('skrin-auth').classList.add('hidden');
   document.getElementById('nav-utama').classList.remove('hidden');
   document.getElementById('kotak-profil-kanan').classList.remove('hidden');
-  document.getElementById('nama-pegawai-header').innerText = peg.nama_penuh;
-  document.getElementById('peranan-pegawai-header').innerText = `Akaun Induk: ${peg.jawatan}`;
+  document.getElementById('bar-aliran-6langkah').classList.remove('hidden');
 
-  if (peg.jawatan === 'CPKK') {
-    document.getElementById('tab-utama-cpkk').classList.remove('hidden');
-  }
-
+  kemaskiniHeaderProfil();
   await muatDataAsasGlobal();
   await muatTugasanSaya();
-  document.getElementById('panel-utama-tugasan').classList.remove('hidden');
+
+  if (profilPegawai?.jawatan === 'CPKK' && profilPegawai?.aktif) {
+    document.getElementById('tab-utama-cpkk').classList.remove('hidden');
+    await segarkanKiraanMenungguCpkk();
+  }
+
+  // Jika pengajar baharu atau profil/tandatangan belum lengkap -> buka Langkah 2 terus
+  const profilLengkap = Boolean(profilPegawai?.nama_penuh && profilPegawai?.no_kp && profilPegawai?.jabatan && profilPegawai?.url_tandatangan);
+  if (!profilLengkap) {
+    tukarTabUtama('profil');
+  } else {
+    tukarTabUtama('tugasan');
+  }
+}
+
+function kemaskiniHeaderProfil() {
+  document.getElementById('nama-pegawai-header').innerText = profilPegawai?.nama_penuh || emelPengguna;
+  const st = profilPegawai?.aktif ? `${profilPegawai.jawatan} • DISAHKAN` : 'MENUNGGU PENGESAHAN CPKK';
+  document.getElementById('peranan-pegawai-header').innerText = st;
+}
+
+function kemaskiniBarAliran6Langkah() {
+  const l2 = Boolean(profilPegawai?.nama_penuh && profilPegawai?.no_kp && profilPegawai?.url_tandatangan);
+  const l3 = senaraiTugasanSaya.length > 0;
+  const l4 = senaraiTugasanSaya.some(a => a.status_pengesahan === 'DISAHKAN' && a.aktif);
+  const l5 = Object.values(kiraanSoalanKertas).some(n => n > 0) || kolamBankSemasa.length > 0;
+  const l6 = Object.values(kertasMengikutElemen).some(k => k?.aktif);
+
+  const langkah = [
+    { no: 1, teks: 'Google Sign-In', siap: true },
+    { no: 2, teks: 'Kemaskini Profil', siap: l2 },
+    { no: 3, teks: 'Pilih Subjek & Kelas', siap: l3 },
+    { no: 4, teks: 'Pengesahan CPKK', siap: l4 },
+    { no: 5, teks: 'Masukkan Soalan/Set', siap: l5 },
+    { no: 6, teks: 'Mulakan Sesi', siap: l6 }
+  ];
+
+  document.getElementById('isi-aliran-6langkah').innerHTML = langkah.map(l => `
+    <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border ${l.siap ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-slate-50 border-slate-200 text-slate-500'}">
+      <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold ${l.siap ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'}">
+        ${l.siap ? '✓' : l.no}
+      </span>
+      <span class="truncate">${l.teks}</span>
+    </div>
+  `).join('');
 }
 
 async function muatDataAsasGlobal() {
-  const [{ data: takwim }, { data: sub }, { data: pel }] = await Promise.all([
+  const [{ data: takwim }, { data: sub }, { data: kump }, { data: pel }] = await Promise.all([
     db.from('takwim_semester').select('*').eq('nama_sesi', 'SESI SEMASA').maybeSingle(),
-    db.from('subjek_umum').select('*').eq('aktif', true).order('kod_subjek'),
+    db.from('subjek_umum').select('*').eq('aktif', true).order('semester').order('kod_subjek'),
+    db.from('kumpulan_kelas').select('*').eq('aktif', true).order('semester').order('kod_kursus'),
     db.from('akaun_pelajar').select('*').order('nama_penuh')
   ]);
 
   takwimSemasa = takwim || { nama_sesi: 'SESI SEMASA', label_sesi: 'SESI LATIHAN SEMASA (20 MINGGU)', tarikh_mula: new Date().toISOString().slice(0, 10), jumlah_minggu: 20, senarai_cuti: [] };
-  semuaSubjekUmum = sub || [];
+  semuaSubjekMaster = sub || [];
+  semuaKumpulanMaster = kump || [];
   semuaPelajarAkaun = pel || [];
 
-  // Cuba gabung jadual pelajar_aktif jika wujud dalam DB yang sama
+  // Cuba gabung jadual pelajar_aktif jika berada dalam projek yang sama
   try {
     const { data: pelAktif } = await db.from('pelajar_aktif').select('*').limit(1000);
     if (Array.isArray(pelAktif) && pelAktif.length) {
@@ -106,6 +166,7 @@ async function muatDataAsasGlobal() {
             no_kp: kp,
             nama_penuh: (pa.nama_penuh || pa.nama || '-').toUpperCase(),
             kod_kursus: (pa.kod_kursus || pa.kursus || '').toUpperCase(),
+            sesi_batch: (pa.sesi_batch || pa.batch || '').toUpperCase(),
             semester: String(pa.semester || 1),
             elektif_agama: 'ISLAM'
           });
@@ -115,165 +176,445 @@ async function muatDataAsasGlobal() {
   } catch (e) {}
 
   kemaskiniHeaderMingguTakwim();
+  kemaskiniBorangMohonSubjek();
 }
-
-function bersihkanKp(kp) { return String(kp || '').replace(/[^0-9]/g, ''); }
 
 function kiraMingguSemasa() {
   if (!takwimSemasa?.tarikh_mula) return 1;
   const mula = new Date(takwimSemasa.tarikh_mula + 'T00:00:00');
-  const bezaHari = Math.floor((Date.now() - mula.getTime()) / 86400000);
-  const m = Math.floor(bezaHari / 7) + 1;
+  const m = Math.floor((Date.now() - mula.getTime()) / (7 * 86400000)) + 1;
   return Math.min(Math.max(m, 1), takwimSemasa.jumlah_minggu || 20);
 }
 
 function kemaskiniHeaderMingguTakwim() {
-  const m = kiraMingguSemasa();
-  const jum = takwimSemasa?.jumlah_minggu || 20;
-  document.getElementById('info-sesi-semasa').innerText = `📅 ${takwimSemasa?.label_sesi || 'SESI SEMASA'} • MINGGU ${m} / ${jum}`;
+  const el = document.getElementById('info-sesi-semasa');
+  if (el) el.innerText = `📅 ${takwimSemasa?.label_sesi || 'SESI SEMASA'} • MINGGU ${kiraMingguSemasa()} / ${takwimSemasa?.jumlah_minggu || 20}`;
 }
 
 function tukarTabUtama(tab) {
   document.getElementById('panel-utama-tugasan').classList.toggle('hidden', tab !== 'tugasan');
+  document.getElementById('panel-utama-profil').classList.toggle('hidden', tab !== 'profil');
   document.getElementById('panel-utama-cpkk').classList.toggle('hidden', tab !== 'cpkk');
   document.getElementById('panel-ruang-subjek').classList.add('hidden');
 
-  const bTug = document.getElementById('tab-utama-tugasan');
-  const bCpkk = document.getElementById('tab-utama-cpkk');
-  bTug.className = tab === 'tugasan' ? 'bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3.5 py-2 rounded-xl';
-  if (bCpkk && !bCpkk.classList.contains('hidden')) {
-    bCpkk.className = tab === 'cpkk' ? 'bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3.5 py-2 rounded-xl';
-  }
+  ['tugasan', 'profil', 'cpkk'].forEach(t => {
+    const b = document.getElementById(`tab-utama-${t}`);
+    if (!b || b.classList.contains('hidden')) return;
+    b.className = t === tab
+      ? 'bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5'
+      : 'bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5';
+  });
 
-  if (tab === 'tugasan') muatTugasanSaya();
+  if (tab === 'profil') isiBorangProfil();
+  if (tab === 'tugasan') { kemaskiniBorangMohonSubjek(); muatTugasanSaya(); }
   if (tab === 'cpkk') muatPanelCpkk();
+  kemaskiniBarAliran6Langkah();
 }
 
 // ============================================================================
-// 2. ENJIN PENJADUALAN PINTAR 20 MINGGU (ISNIN-JUMAAT & ANJAKAN CUTI UMUM)
+// LANGKAH 2: KEMASKINI PROFIL & TANDATANGAN DIGITAL PENGAJAR
 // ============================================================================
-const PETA_INDEKS_HARI = { 'ISNIN': 0, 'SELASA': 1, 'RABU': 2, 'KHAMIS': 3, 'JUMAAT': 4 };
+function isiBorangProfil() {
+  document.getElementById('prof-emel').value = emelPengguna;
+  document.getElementById('prof-nama').value = profilPegawai?.nama_penuh || '';
+  document.getElementById('prof-nokp').value = profilPegawai?.no_kp || '';
+  document.getElementById('prof-notel').value = profilPegawai?.no_tel || '';
+  document.getElementById('prof-jabatan').value = profilPegawai?.jabatan || '';
 
+  const selJaw = document.getElementById('prof-jawatan-asas');
+  if (profilPegawai?.jawatan === 'CPKK') {
+    selJaw.innerHTML = `<option value="CPKK">CPKK — Pentadbir Akademik &amp; Penilaian</option>`;
+    selJaw.disabled = true;
+  } else if (profilPegawai?.jawatan) {
+    selJaw.value = profilPegawai.jawatan;
+  }
+
+  const lencana = document.getElementById('lencana-status-akaun');
+  if (profilPegawai?.aktif) {
+    lencana.innerText = '✓ Akaun Disahkan CPKK';
+    lencana.className = 'text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800';
+  } else {
+    lencana.innerText = '⏳ Menunggu Pengesahan CPKK';
+    lencana.className = 'text-xs font-extrabold px-3 py-1 rounded-full bg-amber-100 text-amber-800';
+  }
+
+  if (profilPegawai?.url_tandatangan) {
+    document.getElementById('imej-tt-sedia').src = profilPegawai.url_tandatangan;
+    document.getElementById('pratonton-tt-sedia').classList.remove('hidden');
+  } else {
+    document.getElementById('pratonton-tt-sedia').classList.add('hidden');
+  }
+  bersihKanvasTt();
+}
+
+function sediaKanvasTandatangan() {
+  const c = document.getElementById('kanvas-tt-pengajar');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  let lukis = false;
+  const pos = (e) => {
+    const r = c.getBoundingClientRect();
+    const x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+    const y = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
+    return { x: x * (c.width / r.width), y: y * (c.height / r.height) };
+  };
+  const mula = (e) => { e.preventDefault(); lukis = true; adaGoresanTtBaru = true; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.strokeStyle = '#0f172a'; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+  const gerak = (e) => { if (!lukis) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+  const tamat = () => { lukis = false; };
+  c.addEventListener('mousedown', mula); c.addEventListener('mousemove', gerak); window.addEventListener('mouseup', tamat);
+  c.addEventListener('touchstart', mula, { passive: false }); c.addEventListener('touchmove', gerak, { passive: false }); window.addEventListener('touchend', tamat);
+}
+
+function bersihKanvasTt() {
+  const c = document.getElementById('kanvas-tt-pengajar');
+  if (!c) return;
+  c.getContext('2d').clearRect(0, 0, c.width, c.height);
+  adaGoresanTtBaru = false;
+}
+
+async function simpanProfilPengajar() {
+  const nama = document.getElementById('prof-nama').value.trim().toUpperCase();
+  const nokp = bersihkanKp(document.getElementById('prof-nokp').value);
+  const notel = document.getElementById('prof-notel').value.trim();
+  const jabatan = document.getElementById('prof-jabatan').value.trim().toUpperCase();
+  const jawatan = document.getElementById('prof-jawatan-asas').value;
+
+  if (!nama || nokp.length < 6 || !notel || !jabatan) {
+    return alert('Sila lengkapkan Nama Penuh, No. Kad Pengenalan, No. Telefon dan Jabatan/Unit.');
+  }
+
+  let urlTt = profilPegawai?.url_tandatangan || null;
+  if (adaGoresanTtBaru) {
+    urlTt = document.getElementById('kanvas-tt-pengajar').toDataURL('image/png');
+  }
+  if (!urlTt) {
+    return alert('Sila lukiskan Tandatangan Digital anda di dalam kotak yang disediakan.');
+  }
+
+  const btn = document.getElementById('btn-simpan-profil');
+  btn.disabled = true; btn.innerText = 'Menyimpan profil...';
+
+  const { data, error } = await db.rpc('simpan_profil_pengajar_sendiri', {
+    p_nama: nama, p_no_kp: nokp, p_no_tel: notel, p_jabatan: jabatan, p_jawatan_asas: jawatan, p_url_tt: urlTt
+  });
+
+  btn.disabled = false; btn.innerText = '💾 Simpan Profil & Teruskan ke Pilihan Subjek →';
+
+  if (error) return alert('Gagal menyimpan profil: ' + error.message);
+  profilPegawai = data;
+  kemaskiniHeaderProfil();
+  alert('✓ Profil & Tandatangan berjaya disimpan! Sila pilih Semester, Subjek dan Kumpulan Pelajar anda (Langkah 3).');
+  tukarTabUtama('tugasan');
+}
+
+// ============================================================================
+// LANGKAH 3: PILIH SEM, SUBJEK DARI SENARAI & PILIH KUMPULAN PELAJAR
+// ============================================================================
 function janaCadanganTarikh6Elemen(hariKuliah = 'ISNIN', kodSubjek = '') {
   const tarikhMulaStr = takwimSemasa?.tarikh_mula || new Date().toISOString().slice(0, 10);
   const mula = new Date(tarikhMulaStr + 'T00:00:00');
-  // Selaraskan kepada Isnin minggu pertama
-  const hariAsal = mula.getDay(); // 0=Ahad, 1=Isnin..
+  const hariAsal = mula.getDay();
   const anjakKeIsnin = hariAsal === 0 ? 1 : (hariAsal === 6 ? 2 : 1 - hariAsal);
   mula.setDate(mula.getDate() + anjakKeIsnin);
 
   const indeksHari = PETA_INDEKS_HARI[hariKuliah.toUpperCase()] ?? 0;
   const setCuti = new Set((takwimSemasa?.senarai_cuti || []).map(c => c.tarikh));
-  // Elak semua 5 subjek jatuh pada minggu yang sama tepat (agihan seimbang ikut abjad kod_subjek)
   const giliranSubjek = (kodSubjek.charCodeAt(2) || 0) % 2;
 
   const hasil = {};
   DEFINISI_ELEMEN.forEach(el => {
     let mingguSasaran = el.mingguAsas;
-    if ((el.kod === 'UJIAN_1' || el.kod === 'KUIZ_1') && giliranSubjek === 1) {
-      mingguSasaran = Math.max(3, mingguSasaran - 1);
+    if ((el.kod === 'UJIAN_1' || el.kod === 'KUIZ_1') && giliranSubjek === 1) mingguSasaran = Math.max(3, mingguSasaran - 1);
+    const t = new Date(mula);
+    t.setDate(mula.getDate() + ((mingguSasaran - 1) * 7) + indeksHari);
+    for (let c = 0; c < 5; c++) {
+      const iso = t.toISOString().slice(0, 10);
+      const hr = t.getDay();
+      if (hr !== 0 && hr !== 6 && !setCuti.has(iso)) { hasil[el.kod] = iso; break; }
+      t.setDate(t.getDate() + 7);
     }
-    let tarikhCalon = new Date(mula);
-    tarikhCalon.setDate(mula.getDate() + ((mingguSasaran - 1) * 7) + indeksHari);
-
-    // Jika jatuh pada cuti umum atau Sabtu/Ahad, anjak ke minggu berikutnya pada hari kuliah yang sama
-    let cubaan = 0;
-    while (cubaan < 5) {
-      const iso = tarikhCalon.toISOString().slice(0, 10);
-      const hr = tarikhCalon.getDay();
-      if (hr !== 0 && hr !== 6 && !setCuti.has(iso)) {
-        hasil[el.kod] = iso;
-        break;
-      }
-      tarikhCalon.setDate(tarikhCalon.getDate() + 7);
-      cubaan++;
-    }
-    if (!hasil[el.kod]) hasil[el.kod] = tarikhCalon.toISOString().slice(0, 10);
+    if (!hasil[el.kod]) hasil[el.kod] = t.toISOString().slice(0, 10);
   });
   return hasil;
 }
 
-// ============================================================================
-// 3. TAB TUGASAN SAYA (1 AKAUN PELBAGAI PERANAN: PS, PVS, PP)
-// ============================================================================
-async function muatTugasanSaya() {
-  let query = db.from('agihan_pengajar').select('*, pegawai(nama_penuh)').eq('aktif', true).order('semester').order('kod_subjek');
-  if (profilPegawai.jawatan !== 'CPKK') {
-    query = query.eq('pegawai_id', profilPegawai.id);
+function kemaskiniBorangMohonSubjek() {
+  const sem = parseInt(document.getElementById('mohon-semester')?.value) || 1;
+  const peranan = document.getElementById('mohon-peranan')?.value || 'PS';
+  const selHari = document.getElementById('mohon-hari');
+  const selSub = document.getElementById('mohon-subjek');
+  const selKump = document.getElementById('mohon-kumpulan');
+  if (!selSub || !selKump) return;
+
+  // 1. Kunci hari kuliah automatik bagi Sem 1-4 (Subjek Umum)
+  const petaTetap = { 1: 'ISNIN', 2: 'SELASA', 3: 'RABU', 4: 'KHAMIS' };
+  if (['PS', 'PVS'].includes(peranan) && petaTetap[sem]) {
+    selHari.value = petaTetap[sem];
+    selHari.disabled = true;
+    selHari.classList.add('bg-slate-100');
+  } else {
+    selHari.disabled = false;
+    selHari.classList.remove('bg-slate-100');
   }
-  const { data } = await query;
+
+  // 2. Senarai Subjek daripada jadual subjek_umum
+  const katSasaran = ['PP', 'PPD'].includes(peranan) ? 'TEKNIKAL_JPK' : 'UMUM_KBS';
+  const ikutKat = semuaSubjekMaster.filter(s => (s.kategori || 'UMUM_KBS') === katSasaran);
+  const senaraiGuna = ikutKat.length ? ikutKat : semuaSubjekMaster;
+
+  const subSemIni = senaraiGuna.filter(s => parseInt(s.semester || 1) === sem);
+  const subSemLain = senaraiGuna.filter(s => parseInt(s.semester || 1) !== sem);
+
+  let htmlSub = '';
+  if (subSemIni.length) {
+    htmlSub += `<optgroup label="Subjek Semester ${sem}">` +
+      subSemIni.map(s => `<option value="${s.kod_subjek}">${s.kod_subjek} — ${s.nama_subjek}</option>`).join('') +
+      `</optgroup>`;
+  }
+  if (subSemLain.length) {
+    htmlSub += `<optgroup label="Subjek Semester Lain">` +
+      subSemLain.map(s => `<option value="${s.kod_subjek}">${s.kod_subjek} — ${s.nama_subjek} (Sem ${s.semester})</option>`).join('') +
+      `</optgroup>`;
+  }
+  if (['PP', 'PPD'].includes(peranan)) {
+    htmlSub += `<option value="__SUBJEK_TEKNIKAL_LAIN__">➕ Taip Kod CU / Subjek Teknikal Lain...</option>`;
+  }
+  selSub.innerHTML = htmlSub || `<option value="">Tiada subjek disenaraikan</option>`;
+
+  // 3. Gabungkan Kumpulan Pelajar daripada kumpulan_kelas + akaun_pelajar/pelajar_aktif
+  const petaKump = new Map();
+  semuaKumpulanMaster.forEach(k => {
+    const kunci = `${k.kod_kursus.toUpperCase()}|${(k.sesi_batch || '').toUpperCase()}|${k.semester}`;
+    petaKump.set(kunci, { kod_kursus: k.kod_kursus.toUpperCase(), sesi_batch: (k.sesi_batch || '').toUpperCase(), semester: parseInt(k.semester) || 1, kira: 0 });
+  });
+  semuaPelajarAkaun.forEach(p => {
+    if (!p.kod_kursus) return;
+    const semP = parseInt(p.semester) || 1;
+    const batchP = (p.sesi_batch || '').toUpperCase();
+    const kunci = `${p.kod_kursus.toUpperCase()}|${batchP}|${semP}`;
+    if (!petaKump.has(kunci)) {
+      petaKump.set(kunci, { kod_kursus: p.kod_kursus.toUpperCase(), sesi_batch: batchP, semester: semP, kira: 1 });
+    } else {
+      petaKump.get(kunci).kira++;
+    }
+  });
+
+  const semuaKump = Array.from(petaKump.values()).sort((a, b) => a.kod_kursus.localeCompare(b.kod_kursus));
+  const kumpSemIni = semuaKump.filter(k => k.semester === sem);
+  const kumpLain = semuaKump.filter(k => k.semester !== sem);
+
+  let htmlKump = '';
+  if (kumpSemIni.length) {
+    htmlKump += `<optgroup label="Kumpulan Pelajar Semester ${sem}">` +
+      kumpSemIni.map(k => `<option value="${k.kod_kursus}|${k.sesi_batch}">${k.kod_kursus} ${k.sesi_batch ? '('+k.sesi_batch+')' : ''} • ${k.kira} Pelajar</option>`).join('') +
+      `</optgroup>`;
+  }
+  if (kumpLain.length) {
+    htmlKump += `<optgroup label="Kumpulan Semester Lain">` +
+      kumpLain.map(k => `<option value="${k.kod_kursus}|${k.sesi_batch}">${k.kod_kursus} ${k.sesi_batch ? '('+k.sesi_batch+')' : ''} (Sem ${k.semester})</option>`).join('') +
+      `</optgroup>`;
+  }
+  htmlKump += `<option value="__BARU__">➕ Masukkan Kod Kumpulan / Kelas Baharu...</option>`;
+  selKump.innerHTML = htmlKump;
+
+  semakPilihanKumpulanBaru();
+}
+
+function semakPilihanKumpulanBaru() {
+  const val = document.getElementById('mohon-kumpulan')?.value;
+  document.getElementById('kotak-kumpulan-baru')?.classList.toggle('hidden', val !== '__BARU__');
+}
+
+async function hantarPermohonanSubjek() {
+  if (!profilPegawai?.id || !profilPegawai?.nama_penuh || !profilPegawai?.url_tandatangan) {
+    alert('Sila lengkapkan Profil & Tandatangan anda terlebih dahulu (Langkah 2).');
+    tukarTabUtama('profil');
+    return;
+  }
+
+  const sem = parseInt(document.getElementById('mohon-semester').value) || 1;
+  const peranan = document.getElementById('mohon-peranan').value;
+  const hari = document.getElementById('mohon-hari').value;
+  const masa = document.getElementById('mohon-masa').value;
+
+  let kodSub = document.getElementById('mohon-subjek').value;
+  let namaSub = '';
+  const kat = ['PP', 'PPD'].includes(peranan) ? 'TEKNIKAL_JPK' : 'UMUM_KBS';
+
+  if (kodSub === '__SUBJEK_TEKNIKAL_LAIN__') {
+    const inputManual = prompt('Masukkan Kod & Nama Subjek/CU Teknikal (Contoh: SAJ03-CU02 SISTEM BREK):');
+    if (!inputManual || !inputManual.trim()) return;
+    kodSub = inputManual.trim().toUpperCase().split(' ')[0];
+    namaSub = inputManual.trim().toUpperCase();
+  } else {
+    const objSub = semuaSubjekMaster.find(s => s.kod_subjek === kodSub);
+    if (!objSub) return alert('Sila pilih subjek daripada senarai.');
+    namaSub = objSub.nama_subjek;
+  }
+
+  let kodKursus = '', sesiBatch = '';
+  const pilKump = document.getElementById('mohon-kumpulan').value;
+  if (pilKump === '__BARU__') {
+    kodKursus = document.getElementById('mohon-kursus-baru').value.trim().toUpperCase();
+    sesiBatch = document.getElementById('mohon-batch-baru').value.trim().toUpperCase();
+    if (!kodKursus) return alert('Sila masukkan Kod Kursus / Kumpulan Pelajar (Contoh: SAJ03).');
+  } else {
+    const [k, b] = pilKump.split('|');
+    kodKursus = k; sesiBatch = b || '';
+  }
+
+  const btn = document.getElementById('btn-hantar-mohon');
+  btn.disabled = true; btn.innerText = 'Menghantar butiran...';
+
+  const cadangan = kat === 'UMUM_KBS' ? janaCadanganTarikh6Elemen(hari, kodSub) : {};
+
+  const { error } = await db.rpc('mohon_subjek_pengajar', {
+    p_semester: sem, p_kod_kursus: kodKursus, p_sesi_batch: sesiBatch, p_kategori: kat,
+    p_kod_subjek: kodSub, p_nama_subjek: namaSub, p_peranan: peranan,
+    p_hari: hari, p_masa: masa, p_tarikh_json: cadangan
+  });
+
+  btn.disabled = false; btn.innerText = '📤 Hantar Butiran Subjek untuk Pengesahan CPKK';
+
+  if (error) return alert('Tidak dapat mendaftarkan subjek: ' + error.message);
+
+  await muatDataAsasGlobal();
+  await muatTugasanSaya();
+  if (profilPegawai?.jawatan === 'CPKK') await segarkanKiraanMenungguCpkk();
+  alert('✓ Butiran subjek & kumpulan pelajar telah dihantar! Menunggu pengesahan CPKK (Langkah 4).');
+}
+
+async function batalPermohonanSendiri(agihanId) {
+  if (!confirm('Batalkan permohonan subjek ini?')) return;
+  const { error } = await db.rpc('batal_permohonan_subjek_sendiri', { p_agihan_id: agihanId });
+  if (error) return alert('Gagal membatalkan permohonan: ' + error.message);
+  await muatTugasanSaya();
+  if (profilPegawai?.jawatan === 'CPKK') await segarkanKiraanMenungguCpkk();
+}
+
+async function muatTugasanSaya() {
+  if (!profilPegawai?.id) {
+    senaraiTugasanSaya = [];
+    document.getElementById('grid-kad-tugasan').innerHTML = `<div class="md:col-span-2 bg-white border-2 border-dashed rounded-2xl p-8 text-center text-xs text-slate-500">Sila simpan Profil Pengajar anda (Langkah 2) terlebih dahulu.</div>`;
+    return;
+  }
+
+  const { data } = await db
+    .from('agihan_pengajar')
+    .select('*')
+    .eq('pegawai_id', profilPegawai.id)
+    .order('created_at', { ascending: false });
+
   senaraiTugasanSaya = data || [];
 
-  const bilPs = senaraiTugasanSaya.filter(a => a.peranan_tugas === 'PS').length;
-  const bilPvs = senaraiTugasanSaya.filter(a => a.peranan_tugas === 'PVS').length;
-  const bilTek = senaraiTugasanSaya.filter(a => a.kategori !== 'UMUM_KBS' || ['PP', 'PPD'].includes(a.peranan_tugas)).length;
+  const bilSah = senaraiTugasanSaya.filter(a => a.status_pengesahan === 'DISAHKAN').length;
+  const bilTunggu = senaraiTugasanSaya.filter(a => a.status_pengesahan === 'MENUNGGU').length;
 
   document.getElementById('ringkasan-beban-tugas').innerHTML = `
-    <span class="px-3 py-1 rounded-full bg-blue-50 text-blue-800 border border-blue-200">📘 ${bilPs} Kelas PS</span>
-    <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">✅ ${bilPvs} Verifikasi PVS</span>
-    <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">🔧 ${bilTek} Teknikal</span>
+    <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">✅ ${bilSah} Subjek Disahkan</span>
+    ${bilTunggu ? `<span class="px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">⏳ ${bilTunggu} Menunggu CPKK</span>` : ''}
   `;
 
   const grid = document.getElementById('grid-kad-tugasan');
   if (!senaraiTugasanSaya.length) {
     grid.innerHTML = `
-      <div class="md:col-span-2 bg-white rounded-2xl border-2 border-dashed border-slate-300 p-10 text-center space-y-2">
-        <p class="text-sm font-extrabold text-slate-700">Belum Ada Agihan Subjek Bagi Akaun Anda</p>
-        <p class="text-xs text-slate-500">${profilPegawai.jawatan === 'CPKK' ? 'Klik tab "⚙️ Agihan & Takwim CPKK" di atas untuk mengagihkan subjek kepada pengajar.' : 'Sila hubungi Pentadbir CPKK untuk pengesahan agihan subjek semester semasa.'}</p>
+      <div class="md:col-span-2 bg-white rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center space-y-1">
+        <p class="text-sm font-extrabold text-slate-700">Tiada Subjek Dipilih Lagi</p>
+        <p class="text-xs text-slate-500">Gunakan borang <strong>Langkah 3</strong> di atas untuk memilih Semester, Subjek dan Kumpulan Pelajar anda.</p>
       </div>`;
+    kemaskiniBarAliran6Langkah();
     return;
   }
 
   grid.innerHTML = senaraiTugasanSaya.map(a => {
     const bilPel = tapisPelajarIkutKelasDanSubjek(a.kod_kursus, a.semester, a.kod_subjek).length;
     const ialahTeknikal = a.kategori !== 'UMUM_KBS' || ['PP', 'PPD'].includes(a.peranan_tugas);
-    const namaPeg = profilPegawai.jawatan === 'CPKK' ? `<span class="text-[11px] font-bold text-indigo-700">👤 ${a.pegawai?.nama_penuh || '-'}</span> • ` : '';
 
-    if (ialahTeknikal) {
+    // Status 1: MENUNGGU PENGESAHAN CPKK (Langkah 4 belum selesai)
+    if (a.status_pengesahan === 'MENUNGGU') {
       return `
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between opacity-85">
+        <div class="bg-amber-50/60 rounded-2xl border-2 border-amber-300 p-5 flex flex-col justify-between">
           <div class="space-y-2">
-            <div class="flex justify-between items-center">
-              <span class="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-slate-200 text-slate-700">${a.peranan_tugas} • SUBJEK TEKNIKAL NOSS</span>
-              <span class="text-[10px] font-bold text-slate-500">Ditangguhkan</span>
+            <div class="flex justify-between items-center gap-2">
+              <span class="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-amber-200 text-amber-950">⏳ Langkah 4 • Menunggu Pengesahan CPKK</span>
+              <button type="button" onclick="batalPermohonanSendiri('${a.id}')" class="text-[11px] font-bold text-red-600 hover:underline">Batal</button>
             </div>
-            <h3 class="text-base font-extrabold text-slate-800">${a.kod_subjek} — ${a.nama_subjek}</h3>
-            <p class="text-xs text-slate-500">${namaPeg}Kelas: <strong>${a.kod_kursus}</strong> (Sem ${a.semester}) • ${bilPel} Pelajar</p>
-            <p class="text-[11px] bg-slate-50 border rounded-xl p-2.5 text-slate-600">⏳ Mod Fizikal — Modul digital Subjek Teknikal ditangguhkan sementara bagi memantapkan Subjek Umum.</p>
+            <h4 class="text-base font-extrabold text-slate-900">${a.kod_subjek} — ${a.nama_subjek}</h4>
+            <p class="text-xs text-slate-700">Peranan: <strong>${a.peranan_tugas}</strong> • Kumpulan: <strong>${a.kod_kursus} ${a.sesi_batch ? '('+a.sesi_batch+')' : ''}</strong> • Sem ${a.semester}</p>
+            <p class="text-[11px] text-slate-500">Kuliah: ${a.hari_kuliah} (${a.masa_kuliah || '-'}) • ${bilPel} Pelajar Berdaftar</p>
           </div>
-          <button type="button" disabled class="mt-4 w-full bg-slate-200 text-slate-500 text-xs font-extrabold py-2.5 rounded-xl cursor-not-allowed">
-            Menunggu Pengaktifan Modul Teknikal
+          <button type="button" disabled class="mt-4 w-full bg-amber-200/80 text-amber-900 text-xs font-extrabold py-2.5 rounded-xl cursor-not-allowed">
+            🔒 Menunggu Pengesahan CPKK Sebelum Masukkan Soalan
           </button>
         </div>`;
     }
 
-    const ialahPvs = a.peranan_tugas === 'PVS';
-    const warnaLencana = ialahPvs ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800';
-    const warnaButang = ialahPvs ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-700 hover:bg-blue-800';
-    const teksButang = ialahPvs ? 'Buka Meja Verifikasi PVS →' : 'Buka Ruang Kerja Subjek →';
+    // Status 2: DITOLAK / MINTA KEMASKINI
+    if (a.status_pengesahan === 'DITOLAK') {
+      return `
+        <div class="bg-red-50/60 rounded-2xl border-2 border-red-300 p-5 flex flex-col justify-between">
+          <div class="space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-red-200 text-red-900">❌ Perlu Semakan Semula</span>
+              <button type="button" onclick="batalPermohonanSendiri('${a.id}')" class="text-[11px] font-bold text-red-700 hover:underline">Padam</button>
+            </div>
+            <h4 class="text-base font-extrabold text-slate-900">${a.kod_subjek} — ${a.nama_subjek} (${a.kod_kursus})</h4>
+            <p class="text-xs text-red-800 bg-white border border-red-200 rounded-lg p-2"><strong>Catatan CPKK:</strong> ${a.catatan_cpkk || 'Sila semak semula kumpulan/subjek.'}</p>
+          </div>
+        </div>`;
+    }
 
+    // Status 3: DISAHKAN TETAPI SUBJEK TEKNIKAL (DITANGGUHKAN SEMENTARA)
+    if (ialahTeknikal) {
+      return `
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
+          <div class="space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-slate-200 text-slate-800">✅ Disahkan CPKK • ${a.peranan_tugas} Teknikal</span>
+              <span class="text-[10px] font-bold text-slate-500">Mod Fizikal</span>
+            </div>
+            <h4 class="text-base font-extrabold text-slate-800">${a.kod_subjek} — ${a.nama_subjek}</h4>
+            <p class="text-xs text-slate-600">Kumpulan: <strong>${a.kod_kursus}</strong> (Sem ${a.semester}) • ${bilPel} Pelajar</p>
+            <p class="text-[11px] bg-slate-50 border rounded-xl p-2 text-slate-500">Modul penilaian digital Subjek Teknikal ditangguhkan sementara waktu.</p>
+          </div>
+        </div>`;
+    }
+
+    // Status 4: DISAHKAN & AKTIF PENUH (PS / PVS SUBJEK UMUM -> LANGKAH 5 & 6 DIBUKA!)
+    const ialahPvs = a.peranan_tugas === 'PVS';
     return `
-      <div class="bg-white rounded-2xl shadow-sm hover:shadow-md border border-slate-200 p-5 flex flex-col justify-between transition">
-        <div class="space-y-2.5">
+      <div class="bg-white rounded-2xl shadow-sm hover:shadow-md border-2 border-emerald-200 p-5 flex flex-col justify-between transition">
+        <div class="space-y-2">
           <div class="flex justify-between items-center">
-            <span class="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full ${warnaLencana}">
-              ${ialahPvs ? 'PVS • VERIFIKASI SUBJEK UMUM' : 'PS • PENGAJAR SUBJEK UMUM'}
+            <span class="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full ${ialahPvs ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'}">
+              ✅ Disahkan CPKK • ${a.peranan_tugas}
             </span>
             <span class="text-[11px] font-bold text-slate-500">${a.hari_kuliah} (${a.masa_kuliah || '-'})</span>
           </div>
-          <h3 class="text-base font-extrabold text-slate-900">${a.kod_subjek} — ${a.nama_subjek}</h3>
-          <p class="text-xs text-slate-600">${namaPeg}Kelas: <strong>${a.kod_kursus}</strong> (Sem ${a.semester}) • <strong>${bilPel} Pelajar</strong></p>
-          <div class="flex flex-wrap gap-1.5 pt-1 text-[10px] font-bold text-slate-600">
-            <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800">🔗 Kongsi Bank Soalan ${a.kod_subjek}</span>
-            <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800">📅 6 Elemen Auto-Takwim</span>
-          </div>
+          <h4 class="text-base font-extrabold text-slate-900">${a.kod_subjek} — ${a.nama_subjek}</h4>
+          <p class="text-xs text-slate-600">Kumpulan Pelajar: <strong>${a.kod_kursus} ${a.sesi_batch ? '('+a.sesi_batch+')' : ''}</strong> • Sem ${a.semester} • <strong>${bilPel} Pelajar</strong></p>
         </div>
-        <button type="button" onclick="bukaRuangKerjaSubjek('${a.id}')"
-          class="mt-4 w-full ${warnaButang} text-white text-xs font-extrabold py-2.5 rounded-xl shadow-sm transition">
-          ${teksButang}
-        </button>
+        <div class="grid ${ialahPvs ? 'grid-cols-1' : 'grid-cols-2'} gap-2 mt-4">
+          ${ialahPvs ? `
+            <button type="button" onclick="bukaRuangKerjaSubjek('${a.id}', 'semak')"
+              class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold py-2.5 rounded-xl shadow transition">
+              🔍 Meja Verifikasi PVS →
+            </button>
+          ` : `
+            <button type="button" onclick="bukaRuangKerjaSubjek('${a.id}', 'studio')"
+              class="bg-blue-800 hover:bg-blue-900 text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow transition">
+              📝 5. Masukkan Soalan/Set
+            </button>
+            <button type="button" onclick="bukaRuangKerjaSubjek('${a.id}', 'takwim')"
+              class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow transition">
+              ▶️ 6. Mulakan Sesi
+            </button>
+          `}
+        </div>
       </div>`;
   }).join('');
+
+  kemaskiniBarAliran6Langkah();
 }
 
 function tapisPelajarIkutKelasDanSubjek(kodKursus, semester, kodSubjek) {
@@ -289,20 +630,220 @@ function tapisPelajarIkutKelasDanSubjek(kodKursus, semester, kodSubjek) {
 }
 
 // ============================================================================
-// 4. RUANG KERJA SUBJEK: TAKWIM 6 PENILAIAN & MATRIKS PELAJAR
+// LANGKAH 4: PANEL PENGESAHAN CPKK (SAHKAN BUTIRAN PS/PP)
 // ============================================================================
-async function bukaRuangKerjaSubjek(agihanId) {
-  agihanAktif = senaraiTugasanSaya.find(a => a.id === agihanId);
+async function segarkanKiraanMenungguCpkk() {
+  const { count } = await db.from('agihan_pengajar').select('*', { count: 'exact', head: true }).eq('status_pengesahan', 'MENUNGGU');
+  const lencana = document.getElementById('lencana-menunggu-cpkk');
+  if (!lencana) return;
+  if ((count || 0) > 0) {
+    lencana.innerText = count;
+    lencana.classList.remove('hidden');
+  } else {
+    lencana.classList.add('hidden');
+  }
+}
+
+async function muatPanelCpkk() {
+  const { data: agih } = await db
+    .from('agihan_pengajar')
+    .select('*, pegawai(*)')
+    .order('created_at', { ascending: false });
+
+  semuaAgihanGlobal = agih || [];
+  await segarkanKiraanMenungguCpkk();
+
+  const menunggu = semuaAgihanGlobal.filter(a => a.status_pengesahan === 'MENUNGGU');
+  const disahkan = semuaAgihanGlobal.filter(a => a.status_pengesahan !== 'MENUNGGU');
+
+  document.getElementById('btn-sahkan-semua-cpkk').classList.toggle('hidden', menunggu.length < 2);
+
+  const bekasMenunggu = document.getElementById('senarai-menunggu-cpkk');
+  if (!menunggu.length) {
+    bekasMenunggu.innerHTML = `<div class="p-6 border border-dashed rounded-xl text-center text-xs text-slate-400">Tiada permohonan baharu PS/PP yang sedang menunggu pengesahan.</div>`;
+  } else {
+    bekasMenunggu.innerHTML = menunggu.map(a => {
+      const p = a.pegawai || {};
+      return `
+        <div class="bg-amber-50/70 border border-amber-300 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-4 text-xs">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-extrabold text-sm text-slate-900">${p.nama_penuh || '-'}</span>
+              <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-900 font-extrabold">${a.peranan_tugas}</span>
+              <span class="text-slate-500 font-mono">${p.emel || ''}</span>
+            </div>
+            <p class="text-slate-700">
+              No. KP: <strong>${p.no_kp || '-'}</strong> • Tel: <strong>${p.no_tel || '-'}</strong> • Jabatan: <strong>${p.jabatan || '-'}</strong>
+              • Tandatangan: ${p.url_tandatangan ? '<strong class="text-emerald-700">✓ Lengkap</strong>' : '<strong class="text-red-600">Tiada</strong>'}
+            </p>
+            <p class="text-indigo-950 font-bold bg-white border border-amber-200 rounded-lg px-3 py-1.5 inline-block mt-1">
+              📘 Sem ${a.semester} • ${a.kod_subjek} (${a.nama_subjek}) • Kumpulan Pelajar: ${a.kod_kursus} ${a.sesi_batch ? '('+a.sesi_batch+')' : ''} • ${a.hari_kuliah} (${a.masa_kuliah || '-'})
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="sahkanSatuPermohonanCpkk('${a.id}', '${a.pegawai_id}')"
+              class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-4 py-2.5 rounded-xl shadow transition">
+              ✅ Sahkan PS/PP
+            </button>
+            <button type="button" onclick="tolakSatuPermohonanCpkk('${a.id}')"
+              class="bg-white hover:bg-red-50 text-red-600 border border-red-200 font-bold px-3 py-2.5 rounded-xl">
+              ✕ Tolak
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // Jadual Agihan Aktif
+  const tbody = document.getElementById('tbody-senarai-agihan');
+  tbody.innerHTML = disahkan.length ? disahkan.map(a => `
+    <tr class="hover:bg-slate-50">
+      <td class="py-2.5 px-3">
+        <div class="font-bold text-slate-900">${a.pegawai?.nama_penuh || '-'}</div>
+        <div class="text-[10px] text-slate-500">${a.pegawai?.jabatan || ''} • ${a.pegawai?.no_tel || ''}</div>
+      </td>
+      <td class="py-2.5 px-3"><strong>${a.kod_subjek}</strong> — ${a.nama_subjek} <span class="ml-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 font-bold text-[10px]">${a.peranan_tugas}</span></td>
+      <td class="py-2.5 px-3 font-bold">${a.kod_kursus} ${a.sesi_batch ? '('+a.sesi_batch+')' : ''} • Sem ${a.semester}</td>
+      <td class="py-2.5 px-3">${a.hari_kuliah} (${a.masa_kuliah || '-'})</td>
+      <td class="py-2.5 px-3">
+        ${a.status_pengesahan === 'DISAHKAN'
+          ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">✓ Disahkan</span>'
+          : '<span class="px-2 py-0.5 rounded bg-red-100 text-red-700 font-bold text-[10px]">Ditolak</span>'}
+      </td>
+      <td class="py-2.5 px-3 text-right space-x-2">
+        ${a.status_pengesahan === 'DISAHKAN' && a.kategori === 'UMUM_KBS'
+          ? `<button type="button" onclick="bukaRuangKerjaSubjek('${a.id}', 'takwim')" class="text-blue-700 hover:underline font-bold">Buka</button>` : ''}
+        <button type="button" onclick="padamAgihanCpkk('${a.id}')" class="text-red-600 hover:underline font-bold">Padam</button>
+      </td>
+    </tr>`).join('') : `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada agihan disahkan.</td></tr>`;
+
+  // Senarai Master Subjek & Kumpulan
+  document.getElementById('senarai-master-subjek').innerHTML = semuaSubjekMaster.map(s => `
+    <div class="py-1.5 flex justify-between items-center">
+      <span><strong>${s.kod_subjek}</strong> — ${s.nama_subjek} (Sem ${s.semester})</span>
+      <button type="button" onclick="padamSubjekMasterCpkk('${s.id}')" class="text-red-500 font-bold px-2">&times;</button>
+    </div>`).join('');
+
+  document.getElementById('senarai-master-kumpulan').innerHTML = semuaKumpulanMaster.map(k => `
+    <div class="py-1.5 flex justify-between items-center">
+      <span><strong>${k.kod_kursus}</strong> ${k.sesi_batch ? '('+k.sesi_batch+')' : ''} — Semester ${k.semester}</span>
+      <button type="button" onclick="padamKumpulanMasterCpkk('${k.id}')" class="text-red-500 font-bold px-2">&times;</button>
+    </div>`).join('');
+
+  // Kunci AI & Takwim
+  document.getElementById('cpkk-label-sesi').value = takwimSemasa?.label_sesi || 'SESI SEMASA (20 MINGGU)';
+  document.getElementById('cpkk-tarikh-mula').value = takwimSemasa?.tarikh_mula || new Date().toISOString().slice(0, 10);
+  lukisPilCuti();
+
+  const sediaKunci = await ambilKunciGemini();
+  if (sediaKunci) {
+    document.getElementById('cpkk-input-gemini').value = sediaKunci;
+    document.getElementById('status-kunci-cpkk').innerText = `✓ Kunci AI aktif tersimpan (...${sediaKunci.slice(-4)})`;
+  } else {
+    document.getElementById('status-kunci-cpkk').innerText = '⚠️ Belum ada kunci AI disimpan.';
+  }
+}
+
+async function sahkanSatuPermohonanCpkk(agihanId, pegawaiId) {
+  const sasaran = semuaAgihanGlobal.find(x => x.id === agihanId);
+  const cadangan = (sasaran?.tarikh_cadangan_json && Object.keys(sasaran.tarikh_cadangan_json).length >= 6)
+    ? sasaran.tarikh_cadangan_json
+    : janaCadanganTarikh6Elemen(sasaran?.hari_kuliah || 'ISNIN', sasaran?.kod_subjek || '');
+
+  // 1. Aktifkan profil pegawai dalam jadual pegawai
+  const { error: e1 } = await db.from('pegawai').update({ aktif: true, status_profil: 'DISAHKAN' }).eq('id', pegawaiId);
+  if (e1) return alert('Ralat mengaktifkan akaun pengajar: ' + e1.message);
+
+  // 2. Sahkan agihan subjek & kumpulan pelajar
+  const { error: e2 } = await db.from('agihan_pengajar').update({
+    status_pengesahan: 'DISAHKAN',
+    aktif: true,
+    tarikh_cadangan_json: cadangan,
+    disahkan_oleh: profilPegawai.id,
+    tarikh_disahkan: new Date().toISOString()
+  }).eq('id', agihanId);
+
+  if (e2) return alert('Ralat mengesahkan subjek: ' + e2.message);
+  await muatPanelCpkk();
+  await muatTugasanSaya();
+}
+
+async function sahkanSemuaPermohonanCpkk() {
+  const menunggu = semuaAgihanGlobal.filter(a => a.status_pengesahan === 'MENUNGGU');
+  for (const a of menunggu) {
+    await sahkanSatuPermohonanCpkk(a.id, a.pegawai_id);
+  }
+  alert(`✓ Semua ${menunggu.length} permohonan pengajar telah disahkan!`);
+}
+
+async function tolakSatuPermohonanCpkk(agihanId) {
+  const sebab = prompt('Masukkan catatan ringkas sebab penolakan / pembetulan untuk pengajar:', 'Sila semak semula kod kumpulan pelajar.');
+  if (sebab === null) return;
+  await db.from('agihan_pengajar').update({ status_pengesahan: 'DITOLAK', aktif: false, catatan_cpkk: sebab }).eq('id', agihanId);
+  await muatPanelCpkk();
+  await muatTugasanSaya();
+}
+
+async function padamAgihanCpkk(id) {
+  if (!confirm('Padam rekod agihan pengajar ini?')) return;
+  await db.from('agihan_pengajar').delete().eq('id', id);
+  await muatPanelCpkk();
+  await muatTugasanSaya();
+}
+
+async function tambahSubjekMasterCpkk() {
+  const kod = document.getElementById('sub-baru-kod').value.trim().toUpperCase();
+  const nama = document.getElementById('sub-baru-nama').value.trim().toUpperCase();
+  const sem = parseInt(document.getElementById('sub-baru-sem').value) || 1;
+  const kat = document.getElementById('sub-baru-kat').value;
+  if (!kod || !nama) return alert('Isi Kod dan Nama Subjek.');
+  const { error } = await db.from('subjek_umum').upsert([{ kod_subjek: kod, nama_subjek: nama, semester: sem, kategori: kat, aktif: true }], { onConflict: 'kod_subjek' });
+  if (error) return alert(error.message);
+  document.getElementById('sub-baru-kod').value = '';
+  document.getElementById('sub-baru-nama').value = '';
+  await muatDataAsasGlobal();
+  await muatPanelCpkk();
+}
+
+async function padamSubjekMasterCpkk(id) {
+  if (!confirm('Keluarkan subjek ini daripada senarai pilihan?')) return;
+  await db.from('subjek_umum').delete().eq('id', id);
+  await muatDataAsasGlobal();
+  await muatPanelCpkk();
+}
+
+async function tambahKumpulanMasterCpkk() {
+  const kod = document.getElementById('kump-baru-kod').value.trim().toUpperCase();
+  const batch = document.getElementById('kump-baru-batch').value.trim().toUpperCase();
+  const sem = parseInt(document.getElementById('kump-baru-sem').value) || 1;
+  if (!kod) return alert('Masukkan Kod Kursus / Kelas (cth: SAJ03).');
+  const { error } = await db.from('kumpulan_kelas').upsert([{ kod_kursus: kod, sesi_batch: batch, semester: sem, aktif: true }], { onConflict: 'kod_kursus,sesi_batch,semester' });
+  if (error) return alert(error.message);
+  document.getElementById('kump-baru-kod').value = '';
+  document.getElementById('kump-baru-batch').value = '';
+  await muatDataAsasGlobal();
+  await muatPanelCpkk();
+}
+
+async function padamKumpulanMasterCpkk(id) {
+  await db.from('kumpulan_kelas').delete().eq('id', id);
+  await muatDataAsasGlobal();
+  await muatPanelCpkk();
+}
+
+// ============================================================================
+// LANGKAH 5 & 6: RUANG KERJA SUBJEK, BINA SET & MULAKAN SESI PENILAIAN
+// ============================================================================
+async function bukaRuangKerjaSubjek(agihanId, tabMula = 'studio') {
+  agihanAktif = senaraiTugasanSaya.find(a => a.id === agihanId) || semuaAgihanGlobal.find(a => a.id === agihanId);
   if (!agihanAktif) return;
 
-  // Pastikan cadangan tarikh 6 elemen wujud
-  if (!agihanAktif.tarikh_cadangan_json || Object.keys(agihanAktif.tarikh_cadangan_json).length < 6) {
-    const cadangan = janaCadanganTarikh6Elemen(agihanAktif.hari_kuliah, agihanAktif.kod_subjek);
-    agihanAktif.tarikh_cadangan_json = { ...cadangan, ...(agihanAktif.tarikh_cadangan_json || {}) };
-    await db.from('agihan_pengajar').update({ tarikh_cadangan_json: agihanAktif.tarikh_cadangan_json }).eq('id', agihanAktif.id);
+  if (agihanAktif.status_pengesahan !== 'DISAHKAN' && profilPegawai.jawatan !== 'CPKK') {
+    return alert('Subjek ini masih menunggu pengesahan CPKK (Langkah 4).');
   }
 
   document.getElementById('panel-utama-tugasan').classList.add('hidden');
+  document.getElementById('panel-utama-cpkk').classList.add('hidden');
   document.getElementById('panel-ruang-subjek').classList.remove('hidden');
 
   const lencana = document.getElementById('lencana-peranan-aktif');
@@ -312,14 +853,13 @@ async function bukaRuangKerjaSubjek(agihanId) {
     : 'text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded bg-blue-100 text-blue-800';
 
   document.getElementById('tajuk-subjek-aktif').innerText = `${agihanAktif.kod_subjek} — ${agihanAktif.nama_subjek}`;
-  document.getElementById('subtajuk-subjek-aktif').innerText = `Kelas ${agihanAktif.kod_kursus} • Semester ${agihanAktif.semester} • Kuliah ${agihanAktif.hari_kuliah} (${agihanAktif.masa_kuliah || '-'})`;
+  document.getElementById('subtajuk-subjek-aktif').innerText = `Kumpulan ${agihanAktif.kod_kursus} ${agihanAktif.sesi_batch ? '('+agihanAktif.sesi_batch+')' : ''} • Semester ${agihanAktif.semester} • ${agihanAktif.hari_kuliah} (${agihanAktif.masa_kuliah || '-'})`;
   document.getElementById('label-kod-bank').innerText = agihanAktif.kod_subjek;
 
-  // Sembunyikan Studio Bina Soalan jika peranan kad ialah PVS tulen
   document.getElementById('subtab-btn-studio').classList.toggle('hidden', agihanAktif.peranan_tugas === 'PVS');
 
   await muatDataPenuhRuangSubjek();
-  tukarSubTab(agihanAktif.peranan_tugas === 'PVS' ? 'semak' : 'takwim');
+  tukarSubTab(agihanAktif.peranan_tugas === 'PVS' ? 'semak' : tabMula);
 }
 
 function kembaliKeTugasanSaya() {
@@ -330,7 +870,7 @@ function kembaliKeTugasanSaya() {
 }
 
 function tukarSubTab(sub) {
-  ['takwim', 'studio', 'semak'].forEach(s => {
+  ['studio', 'takwim', 'semak'].forEach(s => {
     document.getElementById(`subpanel-${s}`).classList.toggle('hidden', s !== sub);
     const b = document.getElementById(`subtab-btn-${s}`);
     b.className = s === sub
@@ -340,6 +880,7 @@ function tukarSubTab(sub) {
   });
 
   if (sub === 'studio') { muatKolamBankInduk(); tukarBakulElemen(); }
+  if (sub === 'takwim') { muatDataPenuhRuangSubjek(); }
   if (sub === 'semak') { document.getElementById('kotak-skrip-individu').classList.add('hidden'); muatSenaraiUntukSemakan(); }
 }
 
@@ -364,12 +905,15 @@ async function muatDataPenuhRuangSubjek() {
     if (kodEl) kertasMengikutElemen[kodEl] = k;
   });
 
+  kiraanSoalanKertas = {};
   const idsKertas = Object.values(kertasMengikutElemen).map(k => k.id);
   if (idsKertas.length) {
-    const [{ data: rekod }, { data: itemFail }] = await Promise.all([
+    const [{ data: semuaSoalanSet }, { data: rekod }, { data: itemFail }] = await Promise.all([
+      db.from('soalan').select('id, kertas_id').in('kertas_id', idsKertas),
       db.from('rekod_calon').select('*, kertas_penilaian(kod_elemen, jenis_elemen, no_set, markah_lulus_peratus, nama_unit)').in('kertas_id', idsKertas).order('tarikh_ujian', { ascending: false }),
       db.from('item_portfolio_pelajar').select('*').eq('kod_subjek', agihanAktif.kod_subjek).eq('semester', agihanAktif.semester)
     ]);
+    (semuaSoalanSet || []).forEach(s => { kiraanSoalanKertas[s.kertas_id] = (kiraanSoalanKertas[s.kertas_id] || 0) + 1; });
     rekodKelasSemasa = (rekod || []).filter(r => !r.kod_kursus || r.kod_kursus.toUpperCase() === agihanAktif.kod_kursus.toUpperCase());
     itemPortfolioKelas = itemFail || [];
   } else {
@@ -379,6 +923,7 @@ async function muatDataPenuhRuangSubjek() {
 
   lukisKadEnamElemen();
   lukisMatriksPelajar();
+  kemaskiniBarAliran6Langkah();
 }
 
 function lukisKadEnamElemen() {
@@ -387,48 +932,118 @@ function lukisKadEnamElemen() {
 
   bekas.innerHTML = DEFINISI_ELEMEN.map(el => {
     const k = kertasMengikutElemen[el.kod] || null;
+    const bilSoalan = k ? (kiraanSoalanKertas[k.id] || 0) : 0;
     const tarikhCadang = k?.tarikh_penilaian || agihanAktif.tarikh_cadangan_json?.[el.kod] || '';
     const rekodEl = rekodKelasSemasa.filter(r => k && r.kertas_id === k.id);
-    const menungguPs = rekodEl.filter(r => r.status === 'SELESAI').length;
-    const menungguPvs = rekodEl.filter(r => r.status === 'DISAHKAN_PP').length;
 
-    let statusBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">Belum Dibina</span>`;
-    if (k) {
+    let statusBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-600">Tiada Soalan</span>`;
+    if (k && bilSoalan > 0) {
       statusBadge = k.aktif
-        ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">🟢 Dibuka (PIN: ${k.pin_sesi || '-'})</span>`
-        : `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">🔒 Draf / Ditutup</span>`;
+        ? `<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white animate-pulse">🟢 SESI AKTIF (PIN: ${k.pin_sesi || '-'})</span>`
+        : `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800">${bilSoalan} Soalan Sedia</span>`;
     }
 
     return `
-      <div class="border rounded-2xl p-4 bg-slate-50/70 flex flex-col justify-between space-y-3">
+      <div class="border-2 ${k?.aktif ? 'border-emerald-400 bg-emerald-50/40' : 'border-slate-200 bg-slate-50/70'} rounded-2xl p-4 flex flex-col justify-between space-y-3">
         <div class="space-y-1.5">
           <div class="flex justify-between items-center gap-1">
             <span class="text-xs font-extrabold text-slate-900">${el.label}</span>
             ${statusBadge}
           </div>
           <div class="flex items-center gap-1.5 text-[11px] text-slate-600">
-            <span>📅 Sasaran (Minggu ${el.mingguAsas}):</span>
+            <span>📅 Sasaran (M${el.mingguAsas}):</span>
             <input type="date" value="${tarikhCadang}" ${ialahPs ? '' : 'disabled'}
               onchange="simpanTarikhElemen('${el.kod}', this.value)"
               class="border rounded px-1.5 py-0.5 text-[11px] font-bold bg-white">
           </div>
-          <p class="text-[11px] text-slate-500">
-            Hantar: <strong>${rekodEl.length}</strong> calon
-            ${menungguPs ? ` • <span class="text-blue-700 font-bold">${menungguPs} Menunggu PS</span>` : ''}
-            ${menungguPvs ? ` • <span class="text-emerald-700 font-bold">${menungguPvs} Menunggu PVS</span>` : ''}
-          </p>
+          <p class="text-[11px] text-slate-600">Soalan dalam set: <strong>${bilSoalan}</strong> • Jawapan dihantar: <strong>${rekodEl.length}</strong></p>
         </div>
-        <div class="flex gap-2 pt-1">
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
           ${ialahPs ? `
-            <button type="button" onclick="lompatBinaSet('${el.kod}')" class="flex-1 bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-bold py-2 rounded-xl transition">
-              ⚙️ ${k ? 'Urus Set' : 'Bina Set'}
-            </button>` : ''}
-          <button type="button" onclick="lompatSemakElemen('${el.kod}')" class="flex-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[11px] font-bold py-2 rounded-xl transition">
-            🤖 Semak (${rekodEl.length})
-          </button>
+            <button type="button" onclick="lompatBinaSet('${el.kod}')" class="bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[11px] font-extrabold py-2 rounded-xl transition">
+              📝 ${bilSoalan > 0 ? 'Urus Soalan' : 'Masukkan Soalan'}
+            </button>
+            <button type="button" onclick="bukaModalMulakanSesi('${el.kod}')"
+              class="${k?.aktif ? 'bg-amber-500 hover:bg-amber-600' : 'bg-emerald-600 hover:bg-emerald-700'} text-white text-[11px] font-extrabold py-2 rounded-xl shadow transition">
+              ${k?.aktif ? '🖥️ Papar/Tutup PIN' : '▶️ Mulakan Sesi'}
+            </button>
+          ` : `
+            <button type="button" onclick="lompatSemakElemen('${el.kod}')" class="col-span-2 bg-emerald-600 text-white text-[11px] font-extrabold py-2 rounded-xl">
+              🔍 Semak Skrip (${rekodEl.length})
+            </button>
+          `}
         </div>
       </div>`;
   }).join('');
+}
+
+// LANGKAH 6: MODAL KAWALAN & TAYANGAN SESI PENILAIAN (PIN KELAS)
+async function bukaModalMulakanSesiSemasa() {
+  const kodEl = document.getElementById('pilih-bakul-elemen').value;
+  await bukaModalMulakanSesi(kodEl);
+}
+
+async function bukaModalMulakanSesi(kodElemen) {
+  await muatDataPenuhRuangSubjek();
+  const def = DEFINISI_ELEMEN.find(e => e.kod === kodElemen) || DEFINISI_ELEMEN[0];
+  const k = kertasMengikutElemen[kodElemen];
+  const bilSoalan = k ? (kiraanSoalanKertas[k.id] || 0) : 0;
+
+  if (!k || bilSoalan === 0) {
+    alert(`Set "${def.label}" belum mempunyai sebarang soalan. Sila masukkan soalan terlebih dahulu (Langkah 5).`);
+    lompatBinaSet(kodElemen);
+    return;
+  }
+
+  kodElemenModalSesi = kodElemen;
+  document.getElementById('sesi-subjek-kumpulan').innerText = `${agihanAktif.kod_subjek} • KUMPULAN ${agihanAktif.kod_kursus} (SEM ${agihanAktif.semester})`;
+  document.getElementById('sesi-nama-elemen').innerText = k.nama_unit;
+  document.getElementById('sesi-info-soalan').innerText = `${bilSoalan} Soalan Disediakan • Lulus Minimum: ${k.markah_lulus_peratus || 50}%`;
+  document.getElementById('modal-pin-aktif').value = k.pin_sesi || Math.floor(1000 + Math.random() * 9000);
+  document.getElementById('modal-masa-aktif').value = k.masa_minit || def.masaLalai;
+
+  const boxSt = document.getElementById('status-sesi-semasa-box');
+  const btnHenti = document.getElementById('btn-hentikan-sesi');
+  const btnAktif = document.getElementById('btn-aktifkan-sesi');
+
+  if (k.aktif) {
+    boxSt.innerText = '🟢 SESI SEDANG AKTIF — Pelajar kumpulan ini boleh masuk menjawab menggunakan PIN di atas.';
+    boxSt.className = 'text-xs font-extrabold py-2.5 px-3 rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300';
+    btnHenti.classList.remove('hidden');
+    btnAktif.innerText = '🔄 Kemas Kini PIN / Masa';
+  } else {
+    boxSt.innerText = '⚪ SESI BELUM DIBUKA — Klik butang hijau di bawah untuk memulakan sesi penilaian.';
+    boxSt.className = 'text-xs font-bold py-2.5 px-3 rounded-xl bg-slate-100 text-slate-700';
+    btnHenti.classList.add('hidden');
+    btnAktif.innerText = '🚀 Aktifkan & Mulakan Sesi Sekarang';
+  }
+
+  document.getElementById('modal-mulakan-sesi').classList.remove('hidden');
+}
+
+async function tukarStatusSesiPenilaian(aktifkan) {
+  if (!kodElemenModalSesi) return;
+  const k = kertasMengikutElemen[kodElemenModalSesi];
+  if (!k) return;
+
+  const pin = document.getElementById('modal-pin-aktif').value.trim().toUpperCase() || String(Math.floor(1000 + Math.random() * 9000));
+  const masa = parseInt(document.getElementById('modal-masa-aktif').value) || 45;
+
+  const { error } = await db.from('kertas_penilaian').update({ aktif: aktifkan, pin_sesi: pin, masa_minit: masa }).eq('id', k.id);
+  if (error) return alert('Gagal mengemas kini status sesi: ' + error.message);
+
+  kertasMengikutElemen[kodElemenModalSesi] = { ...k, aktif: aktifkan, pin_sesi: pin, masa_minit: masa };
+  document.getElementById('set-pin-sesi').value = pin;
+  document.getElementById('set-masa-minit').value = masa;
+
+  await muatDataPenuhRuangSubjek();
+  if (aktifkan) {
+    await bukaModalMulakanSesi(kodElemenModalSesi);
+  } else {
+    tutupModal('modal-mulakan-sesi');
+    alert('⏹️ Sesi penilaian telah ditamatkan dan ditutup.');
+  }
 }
 
 async function simpanTarikhElemen(kodElemen, tarikhBaru) {
@@ -439,11 +1054,6 @@ async function simpanTarikhElemen(kodElemen, tarikhBaru) {
     lukisKadEnamElemen();
     return;
   }
-  const setCuti = new Set((takwimSemasa?.senarai_cuti || []).map(c => c.tarikh));
-  if (setCuti.has(tarikhBaru)) {
-    alert('⚠️ Perhatian: Tarikh tersebut jatuh pada hari Cuti Umum/Institut dalam Takwim Semester!');
-  }
-
   agihanAktif.tarikh_cadangan_json = { ...(agihanAktif.tarikh_cadangan_json || {}), [kodElemen]: tarikhBaru };
   await db.from('agihan_pengajar').update({ tarikh_cadangan_json: agihanAktif.tarikh_cadangan_json }).eq('id', agihanAktif.id);
   const k = kertasMengikutElemen[kodElemen];
@@ -475,20 +1085,18 @@ function lukisMatriksPelajar() {
   let senarai = Array.from(petaPelajar.values()).sort((a, b) => a.nama.localeCompare(b.nama));
   if (carian) senarai = senarai.filter(p => p.nama.toLowerCase().includes(carian) || p.no_kp.includes(carian));
 
-  document.getElementById('info-bil-pelajar').innerText = `${senarai.length} Pelajar Kelas ${agihanAktif.kod_kursus} (Sem ${agihanAktif.semester})`;
+  document.getElementById('info-bil-pelajar').innerText = `${senarai.length} Pelajar Kumpulan ${agihanAktif.kod_kursus} (Sem ${agihanAktif.semester})`;
   const tbody = document.getElementById('tbody-matriks-pelajar');
 
   if (!senarai.length) {
-    tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">Tiada rekod pelajar ditemui bagi kelas ${agihanAktif.kod_kursus}.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">Belum ada pelajar berdaftar di bawah kumpulan ${agihanAktif.kod_kursus} Sem ${agihanAktif.semester}.</td></tr>`;
     return;
   }
 
   const setRekodDifail = new Set(itemPortfolioKelas.map(i => i.rekod_id));
 
   tbody.innerHTML = senarai.map(pel => {
-    let kiraDisahkanPvs = 0;
-    let kiraDifail = 0;
-
+    let kiraDisahkanPvs = 0, kiraDifail = 0;
     const selElemen = DEFINISI_ELEMEN.map(el => {
       const k = kertasMengikutElemen[el.kod];
       if (!k) return `<td class="py-2.5 px-2 text-center text-slate-300">--</td>`;
@@ -514,10 +1122,7 @@ function lukisMatriksPelajar() {
 
     return `
       <tr class="hover:bg-slate-50">
-        <td class="py-2.5 px-3">
-          <div class="font-bold text-slate-900">${pel.nama}</div>
-          <div class="text-[10px] font-mono text-slate-500">${pel.no_kp}</div>
-        </td>
+        <td class="py-2.5 px-3"><div class="font-bold text-slate-900">${pel.nama}</div><div class="text-[10px] font-mono text-slate-500">${pel.no_kp}</div></td>
         ${selElemen}
         <td class="py-2.5 px-3 text-center">${badgeFail}</td>
       </tr>`;
@@ -525,14 +1130,10 @@ function lukisMatriksPelajar() {
 }
 
 // ============================================================================
-// 5. ENJIN 3 LAPISAN PENGESAN & PENGHALANG SOALAN HAMPIR SAMA (ANTI-PERTINDIHAN)
+// PERISAI ANTI-PERTINDIHAN & PENGURUSAN BANK SOALAN / SET (LANGKAH 5)
 // ============================================================================
 function tokenisasiBersih(teks) {
-  return String(teks || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter(w => w.length > 2 && !KATA_HENTI.has(w));
+  return String(teks || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !KATA_HENTI.has(w));
 }
 
 function bigramSet(teks) {
@@ -543,34 +1144,24 @@ function bigramSet(teks) {
 }
 
 function kiraPeratusPersamaanSoalan(s1, s2) {
-  // Lapisan Kunci Keluarga Variasi (Variant Lock)
   if (s1.kumpulan_variasi_id && s2.kumpulan_variasi_id && s1.kumpulan_variasi_id === s2.kumpulan_variasi_id) {
     return { peratus: 100, sebab: 'Keluarga Variasi Ulangan Sama' };
   }
-
-  const gabung1 = `${s1.teks_soalan || ''} ${s1.pilihan_a || ''} ${s1.pilihan_b || ''} ${s1.pilihan_c || ''} ${s1.pilihan_d || ''}`;
-  const gabung2 = `${s2.teks_soalan || ''} ${s2.pilihan_a || ''} ${s2.pilihan_b || ''} ${s2.pilihan_c || ''} ${s2.pilihan_d || ''}`;
-
-  const t1 = new Set(tokenisasiBersih(gabung1));
-  const t2 = new Set(tokenisasiBersih(gabung2));
+  const g1 = `${s1.teks_soalan || ''} ${s1.pilihan_a || ''} ${s1.pilihan_b || ''} ${s1.pilihan_c || ''} ${s1.pilihan_d || ''}`;
+  const g2 = `${s2.teks_soalan || ''} ${s2.pilihan_a || ''} ${s2.pilihan_b || ''} ${s2.pilihan_c || ''} ${s2.pilihan_d || ''}`;
+  const t1 = new Set(tokenisasiBersih(g1)), t2 = new Set(tokenisasiBersih(g2));
   let jaccard = 0;
   if (t1.size && t2.size) {
-    let sama = 0;
-    t1.forEach(w => { if (t2.has(w)) sama++; });
+    let sama = 0; t1.forEach(w => { if (t2.has(w)) sama++; });
     jaccard = sama / (t1.size + t2.size - sama);
   }
-
-  const bg1 = bigramSet(s1.teks_soalan || '');
-  const bg2 = bigramSet(s2.teks_soalan || '');
+  const bg1 = bigramSet(s1.teks_soalan || ''), bg2 = bigramSet(s2.teks_soalan || '');
   let dice = 0;
   if (bg1.size && bg2.size) {
-    let samaBg = 0;
-    bg1.forEach(g => { if (bg2.has(g)) samaBg++; });
+    let samaBg = 0; bg1.forEach(g => { if (bg2.has(g)) samaBg++; });
     dice = (2 * samaBg) / (bg1.size + bg2.size);
   }
-
-  const skor = Math.round(Math.max(jaccard, (jaccard * 0.55) + (dice * 0.45)) * 100);
-  return { peratus: skor, sebab: 'Persamaan Kata Kunci & Pilihan' };
+  return { peratus: Math.round(Math.max(jaccard, (jaccard * 0.55) + (dice * 0.45)) * 100), sebab: 'Persamaan Kata Kunci & Pilihan' };
 }
 
 function cariPertindihanTertinggi(calonSoalan, senaraiRujukan, abaikanId = null) {
@@ -578,40 +1169,30 @@ function cariPertindihanTertinggi(calonSoalan, senaraiRujukan, abaikanId = null)
   senaraiRujukan.forEach((ruj, idx) => {
     if (abaikanId && (ruj.id === abaikanId || ruj.bank_soalan_id === abaikanId)) return;
     const { peratus, sebab } = kiraPeratusPersamaanSoalan(calonSoalan, ruj);
-    if (peratus > maks.peratus) {
-      maks = { peratus, indeks: idx + 1, soalan: ruj, sebab };
-    }
+    if (peratus > maks.peratus) maks = { peratus, indeks: idx + 1, soalan: ruj, sebab };
   });
   return maks;
 }
 
-// ============================================================================
-// 6. KOLAM BANK SOALAN INDUK & BAKUL SET PENILAIAN (JSU + AUDIT AI)
-// ============================================================================
 async function muatKolamBankInduk() {
   if (!agihanAktif) return;
-  const { data } = await db
-    .from('bank_soalan')
-    .select('*')
-    .eq('kod_subjek', agihanAktif.kod_subjek)
-    .order('created_at', { ascending: false });
-
+  const { data } = await db.from('bank_soalan').select('*').eq('kod_subjek', agihanAktif.kod_subjek).order('created_at', { ascending: false });
   kolamBankSemasa = data || [];
   lukisKolamBank();
+  kemaskiniBarAliran6Langkah();
 }
 
 function setTapisBank(nilai) {
   tapisBankSemasa = nilai;
   document.querySelectorAll('.pil-bank').forEach(b => {
-    const aktif = b.dataset.tapis === nilai;
-    b.className = aktif ? 'pil-bank bg-blue-800 text-white px-3 py-1 rounded-full' : 'pil-bank bg-slate-100 text-slate-700 px-3 py-1 rounded-full';
+    b.className = b.dataset.tapis === nilai ? 'pil-bank bg-blue-800 text-white px-3 py-1 rounded-full' : 'pil-bank bg-slate-100 text-slate-700 px-3 py-1 rounded-full';
   });
   lukisKolamBank();
 }
 
 function lukisKolamBank() {
   const carian = (document.getElementById('cari-bank-soalan')?.value || '').trim().toLowerCase();
-  let senarai = kolamBankSemasa.filter(s => {
+  const senarai = kolamBankSemasa.filter(s => {
     if (['MUDAH', 'SEDERHANA', 'SUKAR'].includes(tapisBankSemasa) && s.aras_jsu !== tapisBankSemasa) return false;
     if (['MCQ', 'STRUKTUR_TEKS', 'LUKISAN_KANVAS', 'TULISAN_GAMBAR'].includes(tapisBankSemasa) && s.jenis_soalan !== tapisBankSemasa) return false;
     if (carian && !`${s.teks_soalan} ${s.topik}`.toLowerCase().includes(carian)) return false;
@@ -620,41 +1201,31 @@ function lukisKolamBank() {
 
   document.getElementById('kiraan-bank-tersedia').innerText = `${senarai.length} / ${kolamBankSemasa.length} Soalan`;
   const bekas = document.getElementById('senarai-kolam-bank');
-
   if (!senarai.length) {
-    bekas.innerHTML = `<div class="p-8 border-2 border-dashed rounded-2xl text-center text-xs text-slate-400">Tiada soalan dalam kolam bagi tapisan ini. Gunakan butang di atas untuk menjana atau menambah soalan.</div>`;
+    bekas.innerHTML = `<div class="p-8 border-2 border-dashed rounded-2xl text-center text-xs text-slate-400">Belum ada soalan dalam Bank Soalan subjek ini. Klik <strong>➕ Tambah Soalan Baharu</strong> atau guna Pembantu AI di atas.</div>`;
     return;
   }
 
   const setIdSudahDalamBakul = new Set(soalanBakulSemasa.map(x => x.bank_soalan_id).filter(Boolean));
-
   bekas.innerHTML = senarai.map(s => {
     const sudahMasuk = setIdSudahDalamBakul.has(s.id);
     const tindih = !sudahMasuk ? cariPertindihanTertinggi(s, soalanBakulSemasa) : { peratus: 0 };
     const disekatTindih = tindih.peratus >= 68;
-
-    const kelasKad = disekatTindih
-      ? 'border-2 border-red-300 bg-red-50/50'
-      : (sudahMasuk ? 'border border-emerald-300 bg-emerald-50/30' : 'border border-slate-200 bg-white');
+    const kelasKad = disekatTindih ? 'border-2 border-red-300 bg-red-50/50' : (sudahMasuk ? 'border border-emerald-300 bg-emerald-50/30' : 'border border-slate-200 bg-white');
 
     let butangAksi = `<button type="button" onclick="masukkanKeBakulSet('${s.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-lg">+ Masuk Set</button>`;
-    if (sudahMasuk) {
-      butangAksi = `<span class="bg-emerald-100 text-emerald-800 text-[11px] font-extrabold px-3 py-1.5 rounded-lg">✓ Dalam Set</span>`;
-    } else if (disekatTindih) {
-      butangAksi = `<button type="button" disabled class="bg-red-600 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-lg opacity-90 cursor-not-allowed">🔒 Disekat (${tindih.peratus}% Sama)</button>`;
-    }
+    if (sudahMasuk) butangAksi = `<span class="bg-emerald-100 text-emerald-800 text-[11px] font-extrabold px-3 py-1.5 rounded-lg">✓ Dalam Set</span>`;
+    else if (disekatTindih) butangAksi = `<button type="button" disabled class="bg-red-600 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-lg cursor-not-allowed">🔒 Disekat (${tindih.peratus}% Sama)</button>`;
 
     return `
       <div class="rounded-xl p-3.5 space-y-2 text-xs ${kelasKad}">
-        ${disekatTindih ? `
-          <div class="text-[11px] font-extrabold text-red-700 bg-red-100 border border-red-200 rounded-lg px-2.5 py-1.5">
-            ⚠️ AMARAN: ${tindih.peratus}% Hampir Sama dengan Soalan #${tindih.indeks} dalam Set (${tindih.sebab})
-          </div>` : ''}
-        <div class="flex flex-wrap justify-between items-center gap-1.5 text-[10px] font-bold text-slate-500">
+        ${disekatTindih ? `<div class="text-[11px] font-extrabold text-red-700 bg-red-100 border border-red-200 rounded-lg px-2.5 py-1.5">⚠️ AMARAN: ${tindih.peratus}% Hampir Sama dengan Soalan #${tindih.indeks} dalam Set (${tindih.sebab})</div>` : ''}
+        <div class="flex justify-between items-center text-[10px] font-bold text-slate-500">
           <span>${s.topik} • Aras: <strong>${s.aras_jsu}</strong> • ${s.jenis_soalan} (${s.markah_soalan}m)</span>
           <button type="button" onclick="padamDariBank('${s.id}')" class="text-red-500 hover:underline">Padam</button>
         </div>
         <p class="font-bold text-slate-900 leading-relaxed">${s.teks_soalan}</p>
+        ${s.imej_soalan_url ? `<img src="${s.imej_soalan_url}" class="h-24 object-contain border rounded bg-white p-1">` : ''}
         ${s.jenis_soalan === 'MCQ' ? `
           <div class="grid sm:grid-cols-2 gap-1 text-[11px] text-slate-600">
             <span class="${s.jawapan_betul==='A'?'font-extrabold text-emerald-700':''}">A. ${s.pilihan_a}</span>
@@ -664,12 +1235,8 @@ function lukisKolamBank() {
           </div>` : `<p class="text-[11px] text-purple-800 bg-purple-50 rounded px-2 py-1"><strong>Skema/Rubrik:</strong> ${s.skema_rubrik || '-'}</p>`}
         <div class="flex flex-wrap items-center gap-2 pt-1">
           ${butangAksi}
-          <button type="button" onclick="janaVariasiUlanganAI('${s.id}')" class="bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">
-            ✨ Jana Variasi Ulangan
-          </button>
-          <button type="button" onclick="bukaModalSoalanManual('${s.id}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">
-            ✏️ Sunting
-          </button>
+          <button type="button" onclick="janaVariasiUlanganAI('${s.id}')" class="bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">✨ Jana Variasi Ulangan</button>
+          <button type="button" onclick="bukaModalSoalanManual('${s.id}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">✏️ Sunting</button>
         </div>
       </div>`;
   }).join('');
@@ -713,13 +1280,14 @@ async function tukarBakulElemen() {
   const kodEl = document.getElementById('pilih-bakul-elemen').value;
   document.getElementById('kotak-hasil-audit-ai').classList.add('hidden');
   const k = kertasMengikutElemen[kodEl] || null;
+  const btnSesi = document.getElementById('btn-mulakan-sesi-studio');
 
   if (!k) {
     soalanBakulSemasa = [];
     const def = DEFINISI_ELEMEN.find(e => e.kod === kodEl);
     document.getElementById('set-masa-minit').value = def?.masaLalai || 45;
     document.getElementById('set-pin-sesi').value = Math.floor(1000 + Math.random() * 9000);
-    document.getElementById('set-status-aktif').checked = false;
+    if (btnSesi) btnSesi.innerText = '▶️ Mulakan Sesi Penilaian';
     lukisBakulSet();
     lukisKolamBank();
     return;
@@ -727,12 +1295,14 @@ async function tukarBakulElemen() {
 
   document.getElementById('set-masa-minit').value = k.masa_minit || 45;
   document.getElementById('set-pin-sesi').value = k.pin_sesi || '';
-  document.getElementById('set-status-aktif').checked = Boolean(k.aktif);
+  if (btnSesi) btnSesi.innerText = k.aktif ? `🟢 Sesi Aktif (PIN: ${k.pin_sesi})` : '▶️ Mulakan Sesi Penilaian';
 
   const { data } = await db.from('soalan').select('*').eq('kertas_id', k.id).order('no_soalan');
   soalanBakulSemasa = data || [];
+  kiraanSoalanKertas[k.id] = soalanBakulSemasa.length;
   lukisBakulSet();
   lukisKolamBank();
+  kemaskiniBarAliran6Langkah();
 }
 
 function lukisBakulSet() {
@@ -752,55 +1322,34 @@ function lukisBakulSet() {
 
   const bekas = document.getElementById('senarai-bakul-set');
   if (!soalanBakulSemasa.length) {
-    bekas.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-6 border border-dashed rounded-xl">Bakul set masih kosong. Klik "+ Masuk Set" pada soalan di sebelah kiri.</p>`;
+    bekas.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-6 border border-dashed rounded-xl">Set penilaian ini masih kosong. Tambah soalan atau klik "+ Masuk Set" dari sebelah kiri.</p>`;
     return;
   }
-
   bekas.innerHTML = soalanBakulSemasa.map((s, idx) => `
     <div class="border rounded-xl p-2.5 bg-slate-50 flex justify-between items-start gap-2 text-xs">
-      <div>
-        <span class="font-extrabold text-slate-900">${idx + 1}.</span>
-        <span class="font-medium text-slate-800">${s.teks_soalan}</span>
-        <span class="text-[10px] font-bold text-indigo-700 ml-1">(${s.jenis_soalan || 'MCQ'} • ${s.markah_soalan || 1}m)</span>
-      </div>
-      <button type="button" onclick="keluarkanDariBakul('${s.id}')" class="text-red-500 hover:bg-red-50 font-bold px-1.5 rounded">✕</button>
-    </div>
-  `).join('');
+      <div><span class="font-extrabold">${idx + 1}.</span> ${s.teks_soalan} <span class="text-[10px] font-bold text-indigo-700">(${s.jenis_soalan || 'MCQ'} • ${s.markah_soalan || 1}m)</span></div>
+      <button type="button" onclick="keluarkanDariBakul('${s.id}')" class="text-red-500 font-bold px-1.5">✕</button>
+    </div>`).join('');
 }
 
 async function masukkanKeBakulSet(bankId) {
   const sBank = kolamBankSemasa.find(x => x.id === bankId);
   if (!sBank) return;
-
   const semak = cariPertindihanTertinggi(sBank, soalanBakulSemasa);
-  if (semak.peratus >= 68) {
-    return alert(`Disekat: Soalan ini ${semak.peratus}% hampir sama dengan Soalan #${semak.indeks} dalam bakul (${semak.sebab}).`);
-  }
+  if (semak.peratus >= 68) return alert(`Disekat: Soalan ini ${semak.peratus}% hampir sama dengan Soalan #${semak.indeks} dalam set.`);
 
   try {
     const kodEl = document.getElementById('pilih-bakul-elemen').value;
     const kertas = await pastikanKertasElemenWujud(kodEl);
     const { error } = await db.from('soalan').insert([{
-      kertas_id: kertas.id,
-      no_soalan: soalanBakulSemasa.length + 1,
-      jenis_soalan: sBank.jenis_soalan,
-      teks_soalan: sBank.teks_soalan,
-      imej_soalan_url: sBank.imej_soalan_url,
-      pilihan_a: sBank.pilihan_a,
-      pilihan_b: sBank.pilihan_b,
-      pilihan_c: sBank.pilihan_c,
-      pilihan_d: sBank.pilihan_d,
-      jawapan_betul: sBank.jawapan_betul,
-      markah_soalan: sBank.markah_soalan,
-      skema_rubrik: sBank.skema_rubrik,
-      bank_soalan_id: sBank.id,
-      kumpulan_variasi_id: sBank.kumpulan_variasi_id,
-      aras_jsu: sBank.aras_jsu,
-      topik: sBank.topik
+      kertas_id: kertas.id, no_soalan: soalanBakulSemasa.length + 1, jenis_soalan: sBank.jenis_soalan,
+      teks_soalan: sBank.teks_soalan, imej_soalan_url: sBank.imej_soalan_url,
+      pilihan_a: sBank.pilihan_a, pilihan_b: sBank.pilihan_b, pilihan_c: sBank.pilihan_c, pilihan_d: sBank.pilihan_d,
+      jawapan_betul: sBank.jawapan_betul, markah_soalan: sBank.markah_soalan, skema_rubrik: sBank.skema_rubrik,
+      bank_soalan_id: sBank.id, kumpulan_variasi_id: sBank.kumpulan_variasi_id, aras_jsu: sBank.aras_jsu, topik: sBank.topik
     }]);
     if (error) throw new Error(error.message);
     await tukarBakulElemen();
-    lukisKadEnamElemen();
   } catch (e) {
     alert('Gagal memasukkan soalan ke dalam set: ' + e.message);
   }
@@ -812,35 +1361,19 @@ async function keluarkanDariBakul(soalanSetId) {
 }
 
 async function autoPilihIkutJsu() {
-  const bilSasaran = parseInt(prompt('Masukkan bilangan soalan yang ingin dipilih secara automatik (Nisbah JSU 50% Mudah, 30% Sederhana, 20% Sukar) tanpa sebarang pertindihan:', '10'));
+  const bilSasaran = parseInt(prompt('Bilangan soalan untuk dipilih automatik mengikut JSU (50% Mudah, 30% Sederhana, 20% Sukar):', '10'));
   if (!bilSasaran || bilSasaran < 1) return;
-
-  const sasaran = {
-    MUDAH: Math.round(bilSasaran * 0.5),
-    SEDERHANA: Math.round(bilSasaran * 0.3),
-    SUKAR: Math.max(1, bilSasaran - Math.round(bilSasaran * 0.5) - Math.round(bilSasaran * 0.3))
-  };
-
-  const senaraiSementara = [...soalanBakulSemasa];
-  const untukDimasuk = [];
-
+  const sasaran = { MUDAH: Math.round(bilSasaran * 0.5), SEDERHANA: Math.round(bilSasaran * 0.3), SUKAR: Math.max(1, bilSasaran - Math.round(bilSasaran * 0.8)) };
+  const senaraiSementara = [...soalanBakulSemasa], untukDimasuk = [];
   ['MUDAH', 'SEDERHANA', 'SUKAR'].forEach(aras => {
-    const calonAras = kolamBankSemasa.filter(b => b.aras_jsu === aras && !senaraiSementara.some(s => s.bank_soalan_id === b.id));
     let kira = 0;
-    for (const c of calonAras) {
+    for (const c of kolamBankSemasa.filter(b => b.aras_jsu === aras && !senaraiSementara.some(s => s.bank_soalan_id === b.id))) {
       if (kira >= sasaran[aras]) break;
-      if (cariPertindihanTertinggi(c, senaraiSementara).peratus < 68) {
-        senaraiSementara.push(c);
-        untukDimasuk.push(c);
-        kira++;
-      }
+      if (cariPertindihanTertinggi(c, senaraiSementara).peratus < 68) { senaraiSementara.push(c); untukDimasuk.push(c); kira++; }
     }
   });
-
-  if (!untukDimasuk.length) return alert('Tiada soalan tambahan yang bebas pertindihan ditemui dalam Bank Soalan.');
-  for (const item of untukDimasuk) {
-    await masukkanKeBakulSet(item.id);
-  }
+  if (!untukDimasuk.length) return alert('Tiada soalan tambahan bebas pertindihan ditemui dalam Bank Soalan.');
+  for (const item of untukDimasuk) await masukkanKeBakulSet(item.id);
 }
 
 async function simpanTetapanBakulSet() {
@@ -849,72 +1382,35 @@ async function simpanTetapanBakulSet() {
     const kertas = await pastikanKertasElemenWujud(kodEl);
     const masa = parseInt(document.getElementById('set-masa-minit').value) || 45;
     const pin = document.getElementById('set-pin-sesi').value.trim().toUpperCase() || null;
-    const aktif = document.getElementById('set-status-aktif').checked;
-
-    if (aktif && soalanBakulSemasa.length === 0) {
-      return alert('Tidak boleh membuka sesi kertas yang masih kosong tanpa soalan.');
-    }
-
-    const { error } = await db.from('kertas_penilaian').update({ masa_minit: masa, pin_sesi: pin, aktif }).eq('id', kertas.id);
+    const { error } = await db.from('kertas_penilaian').update({ masa_minit: masa, pin_sesi: pin }).eq('id', kertas.id);
     if (error) throw new Error(error.message);
-    kertasMengikutElemen[kodEl] = { ...kertas, masa_minit: masa, pin_sesi: pin, aktif };
-    lukisKadEnamElemen();
-    alert(`✓ Set ${kodEl} dikemas kini! Status: ${aktif ? 'DIBUKA (PIN: ' + (pin || '-') + ')' : 'DITUTUP'}`);
+    kertasMengikutElemen[kodEl] = { ...kertas, masa_minit: masa, pin_sesi: pin };
+    alert('✓ Tetapan draf set penilaian disimpan!');
   } catch (e) {
     alert('Ralat menyimpan set: ' + e.message);
   }
 }
 
-// Lapisan 3: Audit Semantik AI & Pengesan Bocor Petunjuk (Clueing)
 async function auditKualitiSetAI() {
-  if (soalanBakulSemasa.length < 2) return alert('Masukkan sekurang-kurangnya 2 soalan ke dalam bakul untuk menjalankan Audit AI.');
+  if (soalanBakulSemasa.length < 2) return alert('Masukkan sekurang-kurangnya 2 soalan ke dalam set dahulu.');
   const apiKey = await ambilKunciGemini();
   if (!apiKey) return alert('Kunci Gemini AI belum disimpan oleh CPKK.');
-
   const btn = document.getElementById('btn-audit-ai');
-  btn.disabled = true;
-  btn.innerText = '⏳ Mengaudit...';
-
+  btn.disabled = true; btn.innerText = '⏳ Mengaudit...';
   try {
-    const ringkasanSet = soalanBakulSemasa.map((s, i) =>
-      `#${i + 1} [ID:${s.id}]: ${s.teks_soalan} | Pilihan: A:${s.pilihan_a || '-'}, B:${s.pilihan_b || '-'}, C:${s.pilihan_c || '-'}, D:${s.pilihan_d || '-'} | Skema: ${s.jawapan_betul || s.skema_rubrik || '-'}`
-    ).join('\n');
-
-    const prompt = `Anda ialah Ketua Pemeriksa Kualiti Peperiksaan IKTBN Chembong. Semak senarai soalan dalam satu set ujian ini:
-${ringkasanSet}
-
-Kesan sebarang isu:
-1. "MAKSUD_BERTINDIH": Dua soalan menyoal konsep/fakta yang hampir sama walaupun ayat berbeza.
-2. "BOCOR_PETUNJUK": Teks satu soalan secara tidak sengaja membocorkan jawapan kepada soalan lain dalam set yang sama (clueing).
-
-Pulangkan JSON sahaja: {"isu": [{"jenis": "BOCOR_PETUNJUK", "nombor_terlibat": [2, 8], "soalan_id_diganti": "uuid", "penerangan": "penjelasan ringkas Bahasa Melayu"}]}`;
-
-    const resTeks = await panggilGemini(apiKey, [{ text: prompt }], true);
-    const data = JSON.parse(resTeks);
+    const ringkasan = soalanBakulSemasa.map((s, i) => `#${i + 1} [ID:${s.id}]: ${s.teks_soalan} | A:${s.pilihan_a || '-'} B:${s.pilihan_b || '-'} C:${s.pilihan_c || '-'} D:${s.pilihan_d || '-'}`).join('\n');
+    const prompt = `Semak senarai soalan ujian ini untuk mengesan MAKSUD_BERTINDIH atau BOCOR_PETUNJUK (clueing):\n${ringkasan}\nPulangkan JSON sahaja: {"isu": [{"jenis": "BOCOR_PETUNJUK", "nombor_terlibat": [1, 2], "soalan_id_diganti": "uuid", "penerangan": "penjelasan Bahasa Melayu"}]}`;
+    const data = JSON.parse(await panggilGemini(apiKey, [{ text: prompt }], true));
     const isuList = data.isu || [];
     const kotak = document.getElementById('kotak-hasil-audit-ai');
     kotak.classList.remove('hidden');
-
-    if (!isuList.length) {
-      kotak.innerHTML = `<p class="text-emerald-800 font-extrabold">✅ Audit AI Lulus Bersih: Tiada soalan bertindih maksud dan tiada kebocoran petunjuk jawapan (clueing) dikesan!</p>`;
-    } else {
-      kotak.innerHTML = isuList.map(isu => `
-        <div class="bg-white border border-purple-200 rounded-lg p-2.5 space-y-1.5">
-          <p class="font-extrabold text-purple-900">⚠️ ${isu.jenis}: Soalan #${(isu.nombor_terlibat || []).join(' & #')}</p>
-          <p class="text-slate-700">${isu.penerangan}</p>
-          ${isu.soalan_id_diganti ? `
-            <button type="button" onclick="gantiSoalanSetara('${isu.soalan_id_diganti}')"
-              class="bg-purple-700 text-white text-[11px] font-bold px-3 py-1 rounded-lg">
-              🔄 Ganti Soalan Setara dari Bank
-            </button>` : ''}
-        </div>
-      `).join('');
-    }
+    kotak.innerHTML = !isuList.length
+      ? `<p class="text-emerald-800 font-extrabold">✅ Audit AI Lulus Bersih: Tiada soalan bertindih maksud atau bocor petunjuk jawapan!</p>`
+      : isuList.map(isu => `<div class="bg-white border border-purple-200 rounded-lg p-2.5 space-y-1"><p class="font-extrabold text-purple-900">⚠️ ${isu.jenis}: Soalan #${(isu.nombor_terlibat || []).join(' & #')}</p><p>${isu.penerangan}</p>${isu.soalan_id_diganti ? `<button type="button" onclick="gantiSoalanSetara('${isu.soalan_id_diganti}')" class="bg-purple-700 text-white text-[11px] font-bold px-3 py-1 rounded-lg">🔄 Ganti Soalan Setara</button>` : ''}</div>`).join('');
   } catch (e) {
     alert('Ralat Audit AI: ' + e.message);
   } finally {
-    btn.disabled = false;
-    btn.innerText = '🛡️ Audit Petunjuk AI';
+    btn.disabled = false; btn.innerText = '🛡️ Audit Petunjuk AI';
   }
 }
 
@@ -922,24 +1418,18 @@ async function gantiSoalanSetara(soalanSetId) {
   const asal = soalanBakulSemasa.find(s => s.id === soalanSetId);
   if (!asal) return;
   const bakiSet = soalanBakulSemasa.filter(s => s.id !== soalanSetId);
-  const pengganti = kolamBankSemasa.find(b =>
-    b.id !== asal.bank_soalan_id &&
-    b.jenis_soalan === asal.jenis_soalan &&
-    cariPertindihanTertinggi(b, bakiSet).peratus < 65
-  );
-  if (!pengganti) return alert('Tiada soalan pengganti setara yang bebas pertindihan ditemui dalam Bank Soalan. Sila jana soalan baharu dahulu.');
+  const pengganti = kolamBankSemasa.find(b => b.id !== asal.bank_soalan_id && b.jenis_soalan === asal.jenis_soalan && cariPertindihanTertinggi(b, bakiSet).peratus < 65);
+  if (!pengganti) return alert('Tiada soalan pengganti setara ditemui dalam Bank Soalan.');
   await db.from('soalan').delete().eq('id', soalanSetId);
   await tukarBakulElemen();
   await masukkanKeBakulSet(pengganti.id);
 }
 
-// ============================================================================
-// 7. TAMBAH MANUAL, JANA VARIASI ULANGAN & AI GENERATOR DARI NOTA WIM / PDF
-// ============================================================================
+// TAMBAH MANUAL & AI GENERATOR SOALAN
 function bukaModalSoalanManual(bankId = null) {
   idSuntingBank = bankId;
   const s = bankId ? kolamBankSemasa.find(x => x.id === bankId) : null;
-  document.getElementById('tajuk-modal-soalan').innerText = s ? '✏️ Sunting Soalan Bank' : '➕ Tambah Soalan ke Bank Soalan Induk';
+  document.getElementById('tajuk-modal-soalan').innerText = s ? '✏️ Sunting Soalan Bank' : '➕ Tambah Soalan Baharu';
   document.getElementById('inp-bank-topik').value = s?.topik || 'Topik 1';
   document.getElementById('inp-bank-aras').value = s?.aras_jsu || 'SEDERHANA';
   document.getElementById('inp-bank-markah').value = s?.markah_soalan || 1;
@@ -952,12 +1442,11 @@ function bukaModalSoalanManual(bankId = null) {
   document.getElementById('inp-bank-betul').value = s?.jawapan_betul || 'A';
   document.getElementById('inp-bank-rubrik').value = s?.skema_rubrik || '';
   document.getElementById('inp-bank-imej').value = '';
+  document.getElementById('chk-terus-masuk-set').checked = !s;
   document.getElementById('amaran-taip-bertindih').classList.add('hidden');
   tukarBentukJawapanModal();
   document.getElementById('modal-soalan-bank').classList.remove('hidden');
 }
-
-function tutupModal(id) { document.getElementById(id)?.classList.add('hidden'); }
 
 function tukarBentukJawapanModal() {
   const j = document.getElementById('inp-bank-jenis').value;
@@ -968,21 +1457,16 @@ function tukarBentukJawapanModal() {
 function semakPertindihanSemasaMenaip() {
   const calon = {
     teks_soalan: document.getElementById('inp-bank-teks').value,
-    pilihan_a: document.getElementById('inp-bank-a').value,
-    pilihan_b: document.getElementById('inp-bank-b').value,
-    pilihan_c: document.getElementById('inp-bank-c').value,
-    pilihan_d: document.getElementById('inp-bank-d').value
+    pilihan_a: document.getElementById('inp-bank-a').value, pilihan_b: document.getElementById('inp-bank-b').value,
+    pilihan_c: document.getElementById('inp-bank-c').value, pilihan_d: document.getElementById('inp-bank-d').value
   };
   const amaran = document.getElementById('amaran-taip-bertindih');
   if (calon.teks_soalan.trim().length < 12) { amaran.classList.add('hidden'); return; }
-
   const maks = cariPertindihanTertinggi(calon, kolamBankSemasa, idSuntingBank);
   if (maks.peratus >= 68) {
     amaran.classList.remove('hidden');
-    amaran.innerText = `⚠️ ${maks.peratus}% hampir sama dengan soalan sedia ada dalam Bank: "${maks.soalan.teks_soalan.slice(0, 90)}..."`;
-  } else {
-    amaran.classList.add('hidden');
-  }
+    amaran.innerText = `⚠️ ${maks.peratus}% hampir sama dengan soalan sedia ada: "${maks.soalan.teks_soalan.slice(0, 90)}..."`;
+  } else amaran.classList.add('hidden');
 }
 
 async function simpanSoalanKeBank() {
@@ -996,16 +1480,13 @@ async function simpanSoalanKeBank() {
   const failImej = document.getElementById('inp-bank-imej')?.files?.[0];
   if (failImej) {
     try { urlRajah = await muatNaikRajahBank(failImej); }
-    catch (e) { btn.disabled = false; btn.innerText = '💾 Simpan ke Bank Soalan'; return alert('Gagal muat naik rajah: ' + e.message); }
+    catch (e) { btn.disabled = false; btn.innerText = '💾 Simpan Soalan'; return alert('Gagal muat naik rajah: ' + e.message); }
   }
 
   const dataSimpan = {
-    imej_soalan_url: urlRajah,
-    kod_subjek: agihanAktif.kod_subjek,
+    imej_soalan_url: urlRajah, kod_subjek: agihanAktif.kod_subjek,
     topik: document.getElementById('inp-bank-topik').value.trim() || 'Topik 1',
-    aras_jsu: document.getElementById('inp-bank-aras').value,
-    jenis_soalan: jenis,
-    teks_soalan: teks,
+    aras_jsu: document.getElementById('inp-bank-aras').value, jenis_soalan: jenis, teks_soalan: teks,
     pilihan_a: jenis === 'MCQ' ? document.getElementById('inp-bank-a').value.trim() : null,
     pilihan_b: jenis === 'MCQ' ? document.getElementById('inp-bank-b').value.trim() : null,
     pilihan_c: jenis === 'MCQ' ? document.getElementById('inp-bank-c').value.trim() : null,
@@ -1016,14 +1497,21 @@ async function simpanSoalanKeBank() {
     dicipta_oleh: profilPegawai.id
   };
 
-  const { error } = idSuntingBank
-    ? await db.from('bank_soalan').update(dataSimpan).eq('id', idSuntingBank)
-    : await db.from('bank_soalan').insert([dataSimpan]);
+  let bankBaruId = idSuntingBank;
+  if (idSuntingBank) {
+    const { error } = await db.from('bank_soalan').update(dataSimpan).eq('id', idSuntingBank);
+    if (error) { btn.disabled = false; btn.innerText = '💾 Simpan Soalan'; return alert(error.message); }
+  } else {
+    const { data, error } = await db.from('bank_soalan').insert([dataSimpan]).select().single();
+    if (error) { btn.disabled = false; btn.innerText = '💾 Simpan Soalan'; return alert(error.message); }
+    bankBaruId = data.id;
+  }
 
-  btn.disabled = false; btn.innerText = '💾 Simpan ke Bank Soalan';
-  if (error) return alert('Gagal menyimpan ke Bank Soalan: ' + error.message);
+  btn.disabled = false; btn.innerText = '💾 Simpan Soalan';
+  const masukTerus = document.getElementById('chk-terus-masuk-set').checked && !idSuntingBank;
   tutupModal('modal-soalan-bank');
   await muatKolamBankInduk();
+  if (masukTerus && bankBaruId) await masukkanKeBakulSet(bankBaruId);
 }
 
 async function padamDariBank(id) {
@@ -1037,29 +1525,17 @@ async function janaVariasiUlanganAI(bankId) {
   if (!asal) return;
   const apiKey = await ambilKunciGemini();
   if (!apiKey) return alert('Kunci Gemini AI belum ditetapkan oleh CPKK.');
-
   try {
-    const prompt = `Bina SATU (1) variasi soalan kembar setara (untuk stok kertas Ulangan) bagi subjek ${agihanAktif.kod_subjek}. Ubah situasi/ayat/susunan pilihan supaya tidak serupa bulat-bulat tetapi menguji kemahiran dan aras kesukaran yang sama.
-Soalan Asal: ${JSON.stringify(asal)}
-Pulangkan JSON tunggal dengan medan: teks_soalan, pilihan_a, pilihan_b, pilihan_c, pilihan_d, jawapan_betul, skema_rubrik.`;
-
-    const teksRes = await panggilGemini(apiKey, [{ text: prompt }], true);
-    const v = JSON.parse(teksRes);
+    const prompt = `Bina SATU (1) variasi soalan kembar setara untuk stok Ulangan bagi subjek ${agihanAktif.kod_subjek}. Ubah ayat/situasi tetapi kekalkan konsep dan aras.\nSoalan Asal: ${JSON.stringify(asal)}\nPulangkan JSON: teks_soalan, pilihan_a, pilihan_b, pilihan_c, pilihan_d, jawapan_betul, skema_rubrik.`;
+    const v = JSON.parse(await panggilGemini(apiKey, [{ text: prompt }], true));
     const { error } = await db.from('bank_soalan').insert([{
-      kod_subjek: asal.kod_subjek,
-      topik: `${asal.topik} (Variasi Ulangan)`,
-      aras_jsu: asal.aras_jsu,
-      jenis_soalan: asal.jenis_soalan,
+      kod_subjek: asal.kod_subjek, topik: `${asal.topik} (Variasi Ulangan)`, aras_jsu: asal.aras_jsu, jenis_soalan: asal.jenis_soalan,
       teks_soalan: v.teks_soalan || asal.teks_soalan,
-      pilihan_a: asal.jenis_soalan === 'MCQ' ? v.pilihan_a : null,
-      pilihan_b: asal.jenis_soalan === 'MCQ' ? v.pilihan_b : null,
-      pilihan_c: asal.jenis_soalan === 'MCQ' ? v.pilihan_c : null,
-      pilihan_d: asal.jenis_soalan === 'MCQ' ? v.pilihan_d : null,
+      pilihan_a: asal.jenis_soalan === 'MCQ' ? v.pilihan_a : null, pilihan_b: asal.jenis_soalan === 'MCQ' ? v.pilihan_b : null,
+      pilihan_c: asal.jenis_soalan === 'MCQ' ? v.pilihan_c : null, pilihan_d: asal.jenis_soalan === 'MCQ' ? v.pilihan_d : null,
       jawapan_betul: asal.jenis_soalan === 'MCQ' ? (v.jawapan_betul || asal.jawapan_betul) : null,
-      markah_soalan: asal.markah_soalan,
-      skema_rubrik: asal.jenis_soalan !== 'MCQ' ? (v.skema_rubrik || asal.skema_rubrik) : null,
-      kumpulan_variasi_id: asal.kumpulan_variasi_id, // Dikunci pada keluarga variasi yang sama!
-      dicipta_oleh: profilPegawai.id
+      markah_soalan: asal.markah_soalan, skema_rubrik: asal.jenis_soalan !== 'MCQ' ? (v.skema_rubrik || asal.skema_rubrik) : null,
+      kumpulan_variasi_id: asal.kumpulan_variasi_id, dicipta_oleh: profilPegawai.id
     }]);
     if (error) throw new Error(error.message);
     await muatKolamBankInduk();
@@ -1070,16 +1546,14 @@ Pulangkan JSON tunggal dengan medan: teks_soalan, pilihan_a, pilihan_b, pilihan_
 }
 
 function bukaModalAiNota() {
-  modModalAiSemasa = 'NOTA';
-  document.getElementById('tajuk-modal-ai-bank').innerText = '✨ Jana Soalan Baharu daripada Nota Kuliah / Kertas Penerangan (WIM)';
-  document.getElementById('inp-ai-arahan').value = 'Bina 5 soalan MCQ (pelbagai aras JSU) dan 1 soalan tulisan pendek berserta skema jawapan';
+  document.getElementById('tajuk-modal-ai-bank').innerText = '✨ Jana Soalan daripada Nota Kuliah / Kertas Penerangan (WIM)';
+  document.getElementById('inp-ai-arahan').value = 'Bina 5 soalan MCQ dan 1 soalan tulisan pendek berserta skema jawapan';
   document.getElementById('ruang-tampal-word-bank').classList.add('hidden');
   document.getElementById('pratonton-draf-ai-bank').classList.add('hidden');
   document.getElementById('modal-ai-bank').classList.remove('hidden');
 }
 
 function bukaModalImportLama() {
-  modModalAiSemasa = 'IMPORT';
   document.getElementById('tajuk-modal-ai-bank').innerText = '📤 Import Kertas Soalan Lama (PDF / Gambar / MS Word)';
   document.getElementById('inp-ai-arahan').value = 'Ekstrak semua soalan sedia ada daripada dokumen ini berserta pilihan jawapan dan skema';
   document.getElementById('ruang-tampal-word-bank').classList.remove('hidden');
@@ -1090,15 +1564,12 @@ function bukaModalImportLama() {
 async function prosesAiKeBankSoalan() {
   const apiKey = await ambilKunciGemini();
   if (!apiKey) return alert('Kunci Gemini AI belum ditetapkan oleh CPKK.');
-
   const files = Array.from(document.getElementById('inp-ai-fail-bank').files || []);
   const teksWord = document.getElementById('inp-word-mentah').value.trim();
-  if (!files.length && !teksWord) return alert('Sila pilih fail PDF/Gambar atau tampal teks soalan.');
+  if (!files.length && !teksWord) return alert('Pilih fail PDF/Gambar atau tampal teks soalan.');
 
   const btn = document.getElementById('btn-proses-ai-bank');
-  btn.disabled = true;
-  btn.innerText = '⏳ Gemini AI sedang memproses...';
-
+  btn.disabled = true; btn.innerText = '⏳ Gemini AI sedang memproses...';
   try {
     const mula = parseInt(document.getElementById('inp-ai-mula').value) || 1;
     const akhir = parseInt(document.getElementById('inp-ai-akhir').value) || 3;
@@ -1107,22 +1578,10 @@ async function prosesAiKeBankSoalan() {
     const arahan = document.getElementById('inp-ai-arahan').value.trim();
 
     parts.push({
-      text: `Subjek: ${agihanAktif.kod_subjek} (${agihanAktif.nama_subjek}). Topik: ${topik}.
-Tugas: ${arahan}.
-${teksWord ? 'Teks Sumber:\n' + teksWord : ''}
-Pulangkan JSON Array sahaja. Setiap item MESTI ada:
-- "topik": "${topik}"
-- "aras_jsu": "MUDAH" | "SEDERHANA" | "SUKAR"
-- "jenis_soalan": "MCQ" | "STRUKTUR_TEKS" | "LUKISAN_KANVAS" | "TULISAN_GAMBAR"
-- "teks_soalan": teks soalan tanpa nombor
-- "pilihan_a", "pilihan_b", "pilihan_c", "pilihan_d" (isi untuk MCQ, null jika bukan)
-- "jawapan_betul": "A"|"B"|"C"|"D" (untuk MCQ)
-- "markah_soalan": nombor
-- "skema_rubrik": kriteria jawapan jika bukan MCQ`
+      text: `Subjek: ${agihanAktif.kod_subjek} (${agihanAktif.nama_subjek}). Topik: ${topik}. Tugas: ${arahan}.\n${teksWord ? 'Teks:\n' + teksWord : ''}\nPulangkan JSON Array sahaja dengan medan: topik, aras_jsu ("MUDAH"|"SEDERHANA"|"SUKAR"), jenis_soalan ("MCQ"|"STRUKTUR_TEKS"|"LUKISAN_KANVAS"|"TULISAN_GAMBAR"), teks_soalan, pilihan_a, pilihan_b, pilihan_c, pilihan_d, jawapan_betul, markah_soalan, skema_rubrik.`
     });
 
-    const teksJson = await panggilGemini(apiKey, parts, true);
-    const parsed = JSON.parse(teksJson);
+    const parsed = JSON.parse(await panggilGemini(apiKey, parts, true));
     drafAiBank = Array.isArray(parsed) ? parsed : (parsed.soalan || []);
     if (!drafAiBank.length) throw new Error('Tiada soalan berjaya dihasilkan.');
 
@@ -1130,40 +1589,27 @@ Pulangkan JSON Array sahaja. Setiap item MESTI ada:
     bekas.classList.remove('hidden');
     bekas.innerHTML = `
       <div class="flex justify-between items-center">
-        <p class="text-xs font-extrabold text-purple-950">${drafAiBank.length} Draf Soalan Sedia Disimpan ke Bank:</p>
-        <button type="button" onclick="simpanSemuaDrafAiKeBank()" class="bg-emerald-600 text-white text-xs font-extrabold px-4 py-2 rounded-xl shadow">
-          💾 Simpan Semua ke Bank Soalan
-        </button>
+        <p class="text-xs font-extrabold text-purple-950">${drafAiBank.length} Draf Soalan Sedia Disimpan:</p>
+        <button type="button" onclick="simpanSemuaDrafAiKeBank()" class="bg-emerald-600 text-white text-xs font-extrabold px-4 py-2 rounded-xl shadow">💾 Simpan Semua ke Bank Soalan</button>
       </div>
-      <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
+      <div class="space-y-2 max-h-60 overflow-y-auto pr-1">
         ${drafAiBank.map((d, i) => {
           const tindih = cariPertindihanTertinggi(d, kolamBankSemasa);
-          return `
-            <div class="border rounded-xl p-2.5 text-xs ${tindih.peratus >= 68 ? 'bg-red-50 border-red-300' : 'bg-slate-50'}">
-              <div class="flex justify-between font-bold">
-                <span>#${i + 1} [${d.aras_jsu || 'SEDERHANA'} • ${d.jenis_soalan || 'MCQ'}]</span>
-                ${tindih.peratus >= 68 ? `<span class="text-red-700">⚠️ ${tindih.peratus}% Sama dalam Bank</span>` : `<span class="text-emerald-700">✓ Unik</span>`}
-              </div>
-              <p class="mt-1">${d.teks_soalan}</p>
-            </div>`;
+          return `<div class="border rounded-xl p-2.5 text-xs ${tindih.peratus >= 68 ? 'bg-red-50 border-red-300' : 'bg-slate-50'}"><div class="flex justify-between font-bold"><span>#${i + 1} [${d.aras_jsu || 'SEDERHANA'} • ${d.jenis_soalan || 'MCQ'}]</span>${tindih.peratus >= 68 ? `<span class="text-red-700">⚠️ ${tindih.peratus}% Sama</span>` : `<span class="text-emerald-700">✓ Unik</span>`}</div><p class="mt-1">${d.teks_soalan}</p></div>`;
         }).join('')}
       </div>`;
   } catch (e) {
     alert('Ralat AI: ' + e.message);
   } finally {
-    btn.disabled = false;
-    btn.innerText = '🤖 Proses dengan Gemini AI Sekarang';
+    btn.disabled = false; btn.innerText = '🤖 Proses dengan Gemini AI Sekarang';
   }
 }
 
 async function simpanSemuaDrafAiKeBank() {
   if (!drafAiBank.length) return;
   const baris = drafAiBank.map(d => ({
-    kod_subjek: agihanAktif.kod_subjek,
-    topik: d.topik || 'Topik 1',
-    aras_jsu: d.aras_jsu || 'SEDERHANA',
-    jenis_soalan: d.jenis_soalan || 'MCQ',
-    teks_soalan: d.teks_soalan || '-',
+    kod_subjek: agihanAktif.kod_subjek, topik: d.topik || 'Topik 1', aras_jsu: d.aras_jsu || 'SEDERHANA',
+    jenis_soalan: d.jenis_soalan || 'MCQ', teks_soalan: d.teks_soalan || '-',
     pilihan_a: (d.jenis_soalan || 'MCQ') === 'MCQ' ? (d.pilihan_a || '-') : null,
     pilihan_b: (d.jenis_soalan || 'MCQ') === 'MCQ' ? (d.pilihan_b || '-') : null,
     pilihan_c: (d.jenis_soalan || 'MCQ') === 'MCQ' ? (d.pilihan_c || '-') : null,
@@ -1181,7 +1627,7 @@ async function simpanSemuaDrafAiKeBank() {
 }
 
 // ============================================================================
-// 8. MEJA SEMAKAN AI (TULISAN PENDEK, LAKARAN & LAPORAN OA) + VERIFIKASI PVS
+// MEJA SEMAKAN AI (PS) & VERIFIKASI KEDUA (PVS)
 // ============================================================================
 function muatSenaraiUntukSemakan() {
   const tapisEl = document.getElementById('tapis-semak-elemen').value;
@@ -1190,40 +1636,34 @@ function muatSenaraiUntukSemakan() {
     const k = kertasMengikutElemen[tapisEl];
     senarai = k ? senarai.filter(r => r.kertas_id === k.id) : [];
   }
-
   const bekas = document.getElementById('senarai-rekod-semakan');
   if (!senarai.length) {
     bekas.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-8 border border-dashed rounded-xl">Tiada penghantaran calon ditemui bagi pilihan ini.</p>`;
     return;
   }
-
   bekas.innerHTML = senarai.map(r => {
     const st = r.status === 'SELESAI'
       ? `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">Menunggu Semakan PS</span>`
       : (r.status === 'DISAHKAN_PP'
           ? `<span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">Menunggu Verifikasi PVS</span>`
           : `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">✓ Lengkap PS &amp; PVS</span>`);
-
     return `
       <div class="border rounded-xl p-3.5 bg-slate-50 flex flex-wrap justify-between items-center gap-3 text-xs">
         <div>
           <p class="font-extrabold text-slate-900">${r.nama_calon} <span class="font-mono text-slate-500">(${r.no_kp})</span></p>
           <p class="text-[11px] text-slate-600">${r.kertas_penilaian?.nama_unit || ''} • Markah: <strong>${r.markah_betul}/${r.jumlah_markah} (${r.peratus}%)</strong> • ${st}</p>
         </div>
-        <button type="button" onclick="bukaSkripCalon('${r.id}')" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-3.5 py-2 rounded-xl">
-          🔍 Buka Skrip &amp; Semak AI
-        </button>
+        <button type="button" onclick="bukaSkripCalon('${r.id}')" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-3.5 py-2 rounded-xl">🔍 Buka Skrip &amp; Semak AI</button>
       </div>`;
   }).join('');
 }
 
 async function bukaSkripCalon(rekodId) {
-  if (!profilPegawai.url_tandatangan) {
-    alert('Sila simpan Tandatangan Digital anda terlebih dahulu sebelum membuat pengesahan.');
-    bukaModalTandatangan();
+  if (!profilPegawai?.url_tandatangan) {
+    alert('Sila simpan Tandatangan Digital anda pada tab Profil terlebih dahulu.');
+    tukarTabUtama('profil');
     return;
   }
-
   rekodSkripAktif = rekodKelasSemasa.find(r => r.id === rekodId);
   if (!rekodSkripAktif) return;
 
@@ -1236,58 +1676,31 @@ async function bukaSkripCalon(rekodId) {
   const kotak = document.getElementById('kotak-skrip-individu');
   kotak.classList.remove('hidden');
   kotak.innerHTML = `
-    <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
-      <div>
-        <h4 class="font-extrabold text-sm text-slate-900">${rekodSkripAktif.nama_calon} (${rekodSkripAktif.no_kp})</h4>
-        <p class="text-xs text-slate-500">${rekodSkripAktif.kertas_penilaian?.nama_unit || ''}</p>
-      </div>
-      <button type="button" onclick="document.getElementById('kotak-skrip-individu').classList.add('hidden')" class="text-xs font-bold text-slate-500">✕ Tutup Skrip</button>
+    <div class="flex justify-between items-center border-b pb-3">
+      <div><h4 class="font-extrabold text-sm text-slate-900">${rekodSkripAktif.nama_calon} (${rekodSkripAktif.no_kp})</h4><p class="text-xs text-slate-500">${rekodSkripAktif.kertas_penilaian?.nama_unit || ''}</p></div>
+      <button type="button" onclick="document.getElementById('kotak-skrip-individu').classList.add('hidden')" class="text-xs font-bold text-slate-500">✕ Tutup</button>
     </div>
-
     <div class="space-y-3">
       ${jawapanSkripAktif.map((j, i) => {
-        const s = j.soalan || {};
-        const jenis = s.jenis_soalan || 'MCQ';
-        const mPenuh = parseFloat(s.markah_soalan) || 1;
+        const s = j.soalan || {}, jenis = s.jenis_soalan || 'MCQ', mPenuh = parseFloat(s.markah_soalan) || 1;
         if (jenis === 'MCQ') {
-          return `<div class="border rounded-xl p-3 text-xs ${j.adalah_betul ? 'bg-emerald-50/40' : 'bg-red-50/40'}">
-            <p class="font-bold">${i + 1}. ${s.teks_soalan}</p>
-            <p class="mt-1">Jawapan Pelajar: <strong>${j.jawapan_dipilih || '-'}</strong> • ${j.adalah_betul ? `✓ Betul (${mPenuh}m)` : `✗ Salah (Skema: ${s.jawapan_betul})`}</p>
-          </div>`;
+          return `<div class="border rounded-xl p-3 text-xs ${j.adalah_betul ? 'bg-emerald-50/40' : 'bg-red-50/40'}"><p class="font-bold">${i + 1}. ${s.teks_soalan}</p><p class="mt-1">Jawapan Pelajar: <strong>${j.jawapan_dipilih || '-'}</strong> • ${j.adalah_betul ? `✓ Betul (${mPenuh}m)` : `✗ Salah (Skema: ${s.jawapan_betul})`}</p></div>`;
         }
         return `
           <div class="border-2 border-purple-200 rounded-xl p-4 space-y-2.5 text-xs bg-white">
-            <div class="flex justify-between font-bold">
-              <span>${i + 1}. ${s.teks_soalan}</span>
-              <span class="text-purple-800">Maks: ${mPenuh}m</span>
-            </div>
-            <p class="bg-slate-50 border rounded p-2 text-slate-600"><strong>Skema / Rubrik Pengajar:</strong> ${s.skema_rubrik || '-'}</p>
-            ${j.jawapan_imej_url ? (
-              j.jawapan_imej_url.endsWith('.pdf')
-                ? `<a href="${j.jawapan_imej_url}" target="_blank" class="inline-block bg-blue-50 text-blue-800 border border-blue-200 font-bold px-3 py-1.5 rounded-lg">📄 Buka Laporan PDF Pelajar ↗</a>`
-                : `<img src="${j.jawapan_imej_url}" class="max-h-72 rounded-lg border p-1 bg-white object-contain">`
-            ) : ''}
+            <div class="flex justify-between font-bold"><span>${i + 1}. ${s.teks_soalan}</span><span class="text-purple-800">Maks: ${mPenuh}m</span></div>
+            <p class="bg-slate-50 border rounded p-2 text-slate-600"><strong>Skema / Rubrik:</strong> ${s.skema_rubrik || '-'}</p>
+            ${j.jawapan_imej_url ? (j.jawapan_imej_url.endsWith('.pdf') ? `<a href="${j.jawapan_imej_url}" target="_blank" class="inline-block bg-blue-50 text-blue-800 border border-blue-200 font-bold px-3 py-1.5 rounded-lg">📄 Buka Laporan PDF Pelajar ↗</a>` : `<img src="${j.jawapan_imej_url}" class="max-h-72 rounded-lg border p-1 bg-white object-contain">`) : ''}
             ${j.jawapan_teks ? `<div class="p-3 bg-slate-50 border rounded-lg whitespace-pre-line">${j.jawapan_teks}</div>` : ''}
-            <div id="hasil_ai_jaw_${j.id}" class="${j.ai_ulasan ? '' : 'hidden'} p-2.5 bg-purple-50 border border-purple-200 rounded-lg text-purple-950">
-              <strong>🤖 Cadangan AI:</strong> ${j.ai_ulasan || ''} (${j.ai_cadangan_markah ?? '-'} / ${mPenuh}m)
-            </div>
+            <div id="hasil_ai_jaw_${j.id}" class="${j.ai_ulasan ? '' : 'hidden'} p-2.5 bg-purple-50 border border-purple-200 rounded-lg text-purple-950"><strong>🤖 Cadangan AI:</strong> ${j.ai_ulasan || ''} (${j.ai_cadangan_markah ?? '-'} / ${mPenuh}m)</div>
             <div class="grid sm:grid-cols-4 gap-2 items-end pt-2 border-t">
-              <div>
-                <label class="block text-[10px] font-bold text-slate-500">Markah (/${mPenuh})</label>
-                <input type="number" id="m_jaw_${j.id}" value="${j.markah_diperoleh ?? 0}" min="0" max="${mPenuh}" step="0.5" ${bolehEditPs ? '' : 'disabled'} class="w-full border-2 border-emerald-400 rounded-lg px-2.5 py-1.5 font-extrabold">
-              </div>
-              <div class="sm:col-span-2">
-                <label class="block text-[10px] font-bold text-slate-500">Ulasan Pemeriksa</label>
-                <input type="text" id="u_jaw_${j.id}" value="${(j.ulasan_ps || '').replace(/"/g, '&quot;')}" ${bolehEditPs ? '' : 'disabled'} class="w-full border rounded-lg px-2.5 py-1.5">
-              </div>
-              <div>
-                ${bolehEditPs ? `<button type="button" id="btn_ai_jaw_${j.id}" onclick="jalankanSemakanAiJawapan('${j.id}')" class="w-full bg-purple-700 text-white font-bold py-1.5 rounded-lg">🤖 Semak AI</button>` : ''}
-              </div>
+              <div><label class="block text-[10px] font-bold text-slate-500">Markah (/${mPenuh})</label><input type="number" id="m_jaw_${j.id}" value="${j.markah_diperoleh ?? 0}" min="0" max="${mPenuh}" step="0.5" ${bolehEditPs ? '' : 'disabled'} class="w-full border-2 border-emerald-400 rounded-lg px-2.5 py-1.5 font-extrabold"></div>
+              <div class="sm:col-span-2"><label class="block text-[10px] font-bold text-slate-500">Ulasan Pemeriksa</label><input type="text" id="u_jaw_${j.id}" value="${(j.ulasan_ps || '').replace(/"/g, '&quot;')}" ${bolehEditPs ? '' : 'disabled'} class="w-full border rounded-lg px-2.5 py-1.5"></div>
+              <div>${bolehEditPs ? `<button type="button" id="btn_ai_jaw_${j.id}" onclick="jalankanSemakanAiJawapan('${j.id}')" class="w-full bg-purple-700 text-white font-bold py-1.5 rounded-lg">🤖 Semak AI</button>` : ''}</div>
             </div>
           </div>`;
       }).join('')}
     </div>
-
     <div class="flex flex-wrap justify-end gap-2 pt-3 border-t">
       ${bolehEditPs ? `<button type="button" onclick="simpanPengesahanPs()" class="bg-blue-800 hover:bg-blue-900 text-white text-xs font-extrabold px-5 py-2.5 rounded-xl shadow">✍️ Simpan Markah &amp; Sahkan PS</button>` : ''}
       ${bolehSahPvs ? `<button type="button" onclick="simpanVerifikasiPvs()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold px-5 py-2.5 rounded-xl shadow">✅ Sahkan Verifikasi PVS (Lepaskan ke Portfolio Pelajar)</button>` : ''}
@@ -1300,40 +1713,20 @@ async function jalankanSemakanAiJawapan(jawapanId) {
   if (!j) return;
   const apiKey = await ambilKunciGemini();
   if (!apiKey) return alert('Kunci Gemini AI belum disimpan oleh CPKK.');
-
   const btn = document.getElementById(`btn_ai_jaw_${j.id}`);
   btn.disabled = true; btn.innerText = '⏳ AI...';
-
   try {
-    const s = j.soalan || {};
-    const mPenuh = parseFloat(s.markah_soalan) || 1;
-    const parts = [];
-
+    const s = j.soalan || {}, mPenuh = parseFloat(s.markah_soalan) || 1, parts = [];
     if (j.jawapan_imej_url) {
       const res = await fetch(j.jawapan_imej_url);
       const blob = await res.blob();
       const failObj = new File([blob], j.jawapan_imej_url.endsWith('.pdf') ? 'laporan.pdf' : 'jawapan.jpg', { type: blob.type });
-      const imejParts = await failKePartsImej([failObj], 1, 4);
-      parts.push(...imejParts);
+      parts.push(...(await failKePartsImej([failObj], 1, 4)));
     }
-
-    parts.push({
-      text: `Semak jawapan tulisan pendek / lakaran / laporan OA pelajar ini berpandukan skema pengajar.
-Soalan/Tugasan: ${s.teks_soalan}
-Markah Penuh: ${mPenuh}
-Skema/Rubrik Pengajar: ${s.skema_rubrik || 'Nilai ketepatan isi dan kekemasan.'}
-Teks Jawapan Pelajar: ${j.jawapan_teks || '-'}
-Pulangkan JSON sahaja: {"transkripsi": "ringkasan isi/lakaran pelajar", "cadangan_markah": nombor, "ulasan": "ulasan ringkas Bahasa Melayu"}`
-    });
-
-    const resTeks = await panggilGemini(apiKey, parts, true);
-    const h = JSON.parse(resTeks);
+    parts.push({ text: `Semak jawapan pelajar berpandukan skema pengajar.\nSoalan: ${s.teks_soalan}\nMarkah Penuh: ${mPenuh}\nSkema: ${s.skema_rubrik || '-'}\nJawapan Teks: ${j.jawapan_teks || '-'}\nPulangkan JSON sahaja: {"transkripsi": "ringkasan isi/lakaran", "cadangan_markah": nombor, "ulasan": "ulasan ringkas Bahasa Melayu"}` });
+    const h = JSON.parse(await panggilGemini(apiKey, parts, true));
     const markahCadang = Math.min(mPenuh, Math.max(0, parseFloat(h.cadangan_markah) || 0));
-
-    j.ai_transkripsi = h.transkripsi || '';
-    j.ai_cadangan_markah = markahCadang;
-    j.ai_ulasan = h.ulasan || '';
-
+    j.ai_transkripsi = h.transkripsi || ''; j.ai_cadangan_markah = markahCadang; j.ai_ulasan = h.ulasan || '';
     document.getElementById(`m_jaw_${j.id}`).value = markahCadang;
     document.getElementById(`u_jaw_${j.id}`).value = j.ai_ulasan;
     const elH = document.getElementById(`hasil_ai_jaw_${j.id}`);
@@ -1349,31 +1742,19 @@ Pulangkan JSON sahaja: {"transkripsi": "ringkasan isi/lakaran pelajar", "cadanga
 async function simpanPengesahanPs() {
   let dapat = 0, penuh = 0;
   for (const j of jawapanSkripAktif) {
-    const s = j.soalan || {};
-    const mP = parseFloat(s.markah_soalan) || 1;
+    const s = j.soalan || {}, mP = parseFloat(s.markah_soalan) || 1;
     penuh += mP;
-    if ((s.jenis_soalan || 'MCQ') === 'MCQ') {
-      dapat += j.adalah_betul ? mP : 0;
-    } else {
+    if ((s.jenis_soalan || 'MCQ') === 'MCQ') dapat += j.adalah_betul ? mP : 0;
+    else {
       const m = Math.min(mP, Math.max(0, parseFloat(document.getElementById(`m_jaw_${j.id}`).value) || 0));
       const u = document.getElementById(`u_jaw_${j.id}`).value.trim() || null;
       dapat += m;
-      await db.from('jawapan_calon').update({
-        markah_diperoleh: m, adalah_betul: m >= mP * 0.5, ulasan_ps: u,
-        ai_transkripsi: j.ai_transkripsi || null, ai_cadangan_markah: j.ai_cadangan_markah ?? null, ai_ulasan: j.ai_ulasan || null, telah_disemak_ps: true
-      }).eq('id', j.id);
+      await db.from('jawapan_calon').update({ markah_diperoleh: m, adalah_betul: m >= mP * 0.5, ulasan_ps: u, ai_transkripsi: j.ai_transkripsi || null, ai_cadangan_markah: j.ai_cadangan_markah ?? null, ai_ulasan: j.ai_ulasan || null, telah_disemak_ps: true }).eq('id', j.id);
     }
   }
   const peratus = penuh > 0 ? ((dapat / penuh) * 100).toFixed(2) : '0.00';
   const lulus = parseFloat(peratus) >= (rekodSkripAktif.kertas_penilaian?.markah_lulus_peratus || 50);
-
-  const { error } = await db.from('rekod_calon').update({
-    markah_betul: Math.round(dapat), jumlah_markah: Math.round(penuh), peratus,
-    keputusan: lulus ? 'LULUS' : 'GAGAL', perlu_semakan_manual: false,
-    pp_id: profilPegawai.id, ulasan_pp: lulus ? 'DISEMAK & LULUS' : 'ULANG NILAI',
-    tarikh_sahkan_pp: new Date().toISOString(), status: 'DISAHKAN_PP'
-  }).eq('id', rekodSkripAktif.id);
-
+  const { error } = await db.from('rekod_calon').update({ markah_betul: Math.round(dapat), jumlah_markah: Math.round(penuh), peratus, keputusan: lulus ? 'LULUS' : 'GAGAL', perlu_semakan_manual: false, pp_id: profilPegawai.id, ulasan_pp: lulus ? 'DISEMAK & LULUS' : 'ULANG NILAI', tarikh_sahkan_pp: new Date().toISOString(), status: 'DISAHKAN_PP' }).eq('id', rekodSkripAktif.id);
   if (error) return alert('Ralat pengesahan PS: ' + error.message);
   document.getElementById('kotak-skrip-individu').classList.add('hidden');
   await muatDataPenuhRuangSubjek();
@@ -1381,64 +1762,30 @@ async function simpanPengesahanPs() {
 }
 
 async function simpanVerifikasiPvs() {
-  const { error } = await db.from('rekod_calon').update({
-    ppd_id: profilPegawai.id, tarikh_sahkan_ppd: new Date().toISOString(), status: 'DISAHKAN_PPD'
-  }).eq('id', rekodSkripAktif.id);
-
+  const { error } = await db.from('rekod_calon').update({ ppd_id: profilPegawai.id, tarikh_sahkan_ppd: new Date().toISOString(), status: 'DISAHKAN_PPD' }).eq('id', rekodSkripAktif.id);
   if (error) return alert('Ralat verifikasi PVS: ' + error.message);
   document.getElementById('kotak-skrip-individu').classList.add('hidden');
   await muatDataPenuhRuangSubjek();
   muatSenaraiUntukSemakan();
-  alert('✓ Verifikasi PVS selesai! Kertas telah dilepaskan ke Peti Kertas Disahkan dalam akaun pelajar.');
+  alert('✓ Verifikasi PVS selesai! Kertas telah dilepaskan ke Peti Kertas Disahkan pelajar.');
 }
 
 // ============================================================================
-// 9. PANEL PENTADBIR CPKK: TAKWIM 20 MINGGU, CUTI & AGIHAN JADUAL AI
+// TAKWIM, CUTI & PEMBANTU GEMINI AI
 // ============================================================================
-async function muatPanelCpkk() {
-  const [{ data: peg }, { data: agih }] = await Promise.all([
-    db.from('pegawai').select('*').eq('aktif', true).order('nama_penuh'),
-    db.from('agihan_pengajar').select('*, pegawai(nama_penuh, emel)').order('semester').order('kod_kursus')
-  ]);
-  semuaPegawai = peg || [];
-
-  document.getElementById('cpkk-label-sesi').value = takwimSemasa?.label_sesi || 'SESI SEMASA (20 MINGGU)';
-  document.getElementById('cpkk-tarikh-mula').value = takwimSemasa?.tarikh_mula || new Date().toISOString().slice(0, 10);
-  lukisPilCuti();
-
-  document.getElementById('agih-pegawai').innerHTML = semuaPegawai.map(p => `<option value="${p.id}">${p.nama_penuh} (${p.jawatan})</option>`).join('');
-  document.getElementById('agih-subjek-dropdown').innerHTML = semuaSubjekUmum.map(s => `<option value="${s.kod_subjek}">${s.kod_subjek} — ${s.nama_subjek}</option>`).join('');
-
-  const kelasUnik = [...new Set(semuaPelajarAkaun.map(p => p.kod_kursus).filter(Boolean))].sort();
-  document.getElementById('datalist-kelas-aktif').innerHTML = kelasUnik.map(k => `<option value="${k}">`).join('');
-
-  const sediaKunci = await ambilKunciGemini();
-  if (sediaKunci) {
-    document.getElementById('cpkk-input-gemini').value = sediaKunci;
-    document.getElementById('status-kunci-cpkk').innerText = `✓ Kunci AI aktif tersimpan (...${sediaKunci.slice(-4)})`;
-  } else {
-    document.getElementById('status-kunci-cpkk').innerText = '⚠️ Belum ada kunci AI disimpan.';
-  }
-  kemaskiniKunciHariSemester();
-  lukisJadualAgihanCpkk(agih || []);
-}
-
 function lukisPilCuti() {
   const cuti = takwimSemasa?.senarai_cuti || [];
   const bekas = document.getElementById('senarai-pil-cuti');
+  if (!bekas) return;
   bekas.innerHTML = cuti.length
-    ? cuti.map((c, idx) => `
-        <span class="inline-flex items-center gap-1.5 bg-white border border-amber-300 text-amber-900 text-[11px] font-bold px-2.5 py-1 rounded-full">
-          🏖️ ${c.tarikh}: ${c.nama}
-          <button type="button" onclick="buangCuti(${idx})" class="text-red-600 font-extrabold">&times;</button>
-        </span>`).join('')
-    : `<span class="text-xs text-slate-400 italic">Tiada tarikh cuti umum dimasukkan lagi.</span>`;
+    ? cuti.map((c, idx) => `<span class="inline-flex items-center gap-1.5 bg-white border border-amber-300 text-amber-900 text-[11px] font-bold px-2.5 py-1 rounded-full">🏖️ ${c.tarikh}: ${c.nama} <button type="button" onclick="buangCuti(${idx})" class="text-red-600 font-extrabold">&times;</button></span>`).join('')
+    : `<span class="text-xs text-slate-400 italic">Tiada cuti umum direkodkan.</span>`;
 }
 
 async function tambahCutiManual() {
   const t = document.getElementById('input-tarikh-cuti').value;
   const n = document.getElementById('input-nama-cuti').value.trim() || 'Cuti Umum';
-  if (!t) return alert('Pilih tarikh cuti terlebih dahulu.');
+  if (!t) return alert('Pilih tarikh cuti dahulu.');
   takwimSemasa.senarai_cuti = [...(takwimSemasa.senarai_cuti || []), { tarikh: t, nama: n }];
   document.getElementById('input-nama-cuti').value = '';
   lukisPilCuti();
@@ -1454,187 +1801,44 @@ async function buangCuti(idx) {
 async function simpanTakwimSemester(paparNotis = true) {
   const label = document.getElementById('cpkk-label-sesi').value.trim().toUpperCase() || 'SESI SEMASA (20 MINGGU)';
   const mula = document.getElementById('cpkk-tarikh-mula').value;
-  if (!mula) return alert('Sila tetapkan Tarikh Isnin Minggu 1.');
-
-  const { error } = await db.from('takwim_semester').upsert([{
-    nama_sesi: 'SESI SEMASA', label_sesi: label, tarikh_mula: mula, jumlah_minggu: 20,
-    senarai_cuti: takwimSemasa?.senarai_cuti || [], aktif: true, updated_at: new Date().toISOString()
-  }], { onConflict: 'nama_sesi' });
-
-  if (error) return alert('Gagal menyimpan takwim: ' + error.message);
-  takwimSemasa.label_sesi = label;
-  takwimSemasa.tarikh_mula = mula;
+  if (!mula) return alert('Tetapkan Tarikh Isnin Minggu 1.');
+  const { error } = await db.from('takwim_semester').upsert([{ nama_sesi: 'SESI SEMASA', label_sesi: label, tarikh_mula: mula, jumlah_minggu: 20, senarai_cuti: takwimSemasa?.senarai_cuti || [], aktif: true, updated_at: new Date().toISOString() }], { onConflict: 'nama_sesi' });
+  if (error) return alert(error.message);
+  takwimSemasa.label_sesi = label; takwimSemasa.tarikh_mula = mula;
   kemaskiniHeaderMingguTakwim();
-  if (paparNotis) alert('✓ Takwim 20 Minggu & Kalendar Cuti berjaya dikemas kini!');
+  if (paparNotis) alert('✓ Takwim 20 Minggu dikemas kini!');
 }
 
 async function ekstrakCutiKalendarAI(ev) {
   const fail = ev.target.files?.[0];
   if (!fail) return;
   const apiKey = await ambilKunciGemini();
-  if (!apiKey) return alert('Sila simpan Kunci Gemini AI dahulu.');
-
+  if (!apiKey) return alert('Simpan Kunci Gemini AI dahulu.');
   try {
     const parts = await failKePartsImej([fail], 1, 3);
-    parts.push({ text: 'Ekstrak semua tarikh cuti umum / cuti semester daripada kalendar ini kepada JSON Array: [{"tarikh": "YYYY-MM-DD", "nama": "Nama Cuti"}]' });
-    const res = await panggilGemini(apiKey, parts, true);
-    const senarai = JSON.parse(res);
+    parts.push({ text: 'Ekstrak tarikh cuti umum / cuti semester kepada JSON Array: [{"tarikh": "YYYY-MM-DD", "nama": "Nama Cuti"}]' });
+    const senarai = JSON.parse(await panggilGemini(apiKey, parts, true));
     if (Array.isArray(senarai) && senarai.length) {
       takwimSemasa.senarai_cuti = [...(takwimSemasa.senarai_cuti || []), ...senarai];
       lukisPilCuti();
       await simpanTakwimSemester(false);
-      alert(`✓ ${senarai.length} tarikh cuti berjaya diekstrak oleh AI!`);
+      alert(`✓ ${senarai.length} tarikh cuti diekstrak!`);
     }
-  } catch (e) {
-    alert('Ralat ekstrak kalendar AI: ' + e.message);
-  }
+  } catch (e) { alert('Ralat AI: ' + e.message); }
 }
 
-function kemaskiniKunciHariSemester() {
-  const sem = parseInt(document.getElementById('agih-semester').value) || 1;
-  const selHari = document.getElementById('agih-hari');
-  const petaTetap = { 1: 'ISNIN', 2: 'SELASA', 3: 'RABU', 4: 'KHAMIS' };
-  if (petaTetap[sem]) {
-    selHari.value = petaTetap[sem];
-    selHari.disabled = true;
-    selHari.classList.add('bg-slate-100');
-  } else {
-    selHari.disabled = false;
-    selHari.classList.remove('bg-slate-100');
-  }
-}
-
-function kemaskiniPilihanSubjekAgihan() {
-  const kat = document.getElementById('agih-kategori').value;
-  document.getElementById('bekas-agih-subjek-umum').classList.toggle('hidden', kat !== 'UMUM_KBS');
-  document.getElementById('bekas-agih-subjek-teknikal').classList.toggle('hidden', kat === 'UMUM_KBS');
-  document.getElementById('agih-peranan').value = kat === 'UMUM_KBS' ? 'PS' : 'PP';
-}
-
-async function tambahAgihanPengajar() {
-  const pegId = document.getElementById('agih-pegawai').value;
-  const sem = parseInt(document.getElementById('agih-semester').value) || 1;
-  const kursus = document.getElementById('agih-kursus').value.trim().toUpperCase();
-  const kat = document.getElementById('agih-kategori').value;
-  const peranan = document.getElementById('agih-peranan').value;
-  const hari = document.getElementById('agih-hari').value;
-  const masa = document.getElementById('agih-masa').value.trim();
-
-  if (!pegId || !kursus) return alert('Sila pilih Nama Pengajar dan masukkan Kelas/Kod Kursus (cth: SAJ03).');
-
-  let kodSub = '', namaSub = '';
-  if (kat === 'UMUM_KBS') {
-    kodSub = document.getElementById('agih-subjek-dropdown').value;
-    namaSub = semuaSubjekUmum.find(s => s.kod_subjek === kodSub)?.nama_subjek || kodSub;
-  } else {
-    const mentah = document.getElementById('agih-subjek-manual').value.trim().toUpperCase();
-    if (!mentah) return alert('Masukkan Kod & Nama CU Teknikal.');
-    kodSub = mentah.split(' ')[0];
-    namaSub = mentah;
-  }
-
-  const cadangan = kat === 'UMUM_KBS' ? janaCadanganTarikh6Elemen(hari, kodSub) : {};
-
-  const { error } = await db.from('agihan_pengajar').upsert([{
-    pegawai_id: pegId, nama_sesi: 'SESI SEMASA', semester: sem, kod_kursus: kursus,
-    kategori: kat, kod_subjek: kodSub, nama_subjek: namaSub, peranan_tugas: peranan,
-    hari_kuliah: hari, masa_kuliah: masa, tarikh_cadangan_json: cadangan, aktif: true
-  }], { onConflict: 'pegawai_id,nama_sesi,semester,kod_kursus,kod_subjek,peranan_tugas' });
-
-  if (error) return alert('Gagal menyimpan agihan: ' + error.message);
-  await muatPanelCpkk();
-}
-
-function lukisJadualAgihanCpkk(senarai) {
-  const tbody = document.getElementById('tbody-senarai-agihan');
-  if (!senarai.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada agihan tugas pengajar direkodkan.</td></tr>`;
-    return;
-  }
-  tbody.innerHTML = senarai.map(a => {
-    const warna = a.peranan_tugas === 'PS' ? 'bg-blue-100 text-blue-800' : (a.peranan_tugas === 'PVS' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700');
-    return `
-      <tr class="hover:bg-slate-50">
-        <td class="py-2.5 px-3 font-bold">${a.pegawai?.nama_penuh || '-'}</td>
-        <td class="py-2.5 px-3"><strong>${a.kod_subjek}</strong> — ${a.nama_subjek}</td>
-        <td class="py-2.5 px-3 font-bold">${a.kod_kursus} (Sem ${a.semester})</td>
-        <td class="py-2.5 px-3">${a.hari_kuliah} • ${a.masa_kuliah || '-'}</td>
-        <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded font-extrabold text-[10px] ${warna}">${a.peranan_tugas}</span></td>
-        <td class="py-2.5 px-3 text-right">
-          <button type="button" onclick="padamAgihan('${a.id}')" class="text-red-600 hover:underline font-bold">Padam</button>
-        </td>
-      </tr>`;
-  }).join('');
-}
-
-async function padamAgihan(id) {
-  if (!confirm('Padam rekod agihan tugas ini?')) return;
-  await db.from('agihan_pengajar').delete().eq('id', id);
-  muatPanelCpkk();
-}
-
-async function autoPadanJadualSemesterAI(ev) {
-  const fail = ev.target.files?.[0];
-  if (!fail) return;
-  const apiKey = await ambilKunciGemini();
-  if (!apiKey) return alert('Kunci Gemini AI belum disimpan.');
-
-  const lbl = document.getElementById('lbl-ai-jadual');
-  lbl.classList.add('opacity-60');
-  try {
-    const parts = await failKePartsImej([fail], 1, 4);
-    const rujukanPeg = semuaPegawai.map(p => `${p.id}:${p.nama_penuh}`).join(', ');
-    const rujukanSub = semuaSubjekUmum.map(s => `${s.kod_subjek}:${s.nama_subjek}`).join(', ');
-
-    parts.push({
-      text: `Padankan jadual waktu semester ini kepada agihan tugas pengajar IKTBN Chembong.
-Senarai Pegawai: ${rujukanPeg}
-Senarai Subjek Umum: ${rujukanSub}
-Peraturan Hari Subjek Umum: Sem 1=ISNIN, Sem 2=SELASA, Sem 3=RABU, Sem 4=KHAMIS, Sem 5/6=ikut jadual (ISNIN-JUMAAT).
-Pulangkan JSON Array: [{"pegawai_id": "uuid_paling_hampir", "nama_dikesan": "nama", "semester": 1, "kod_kursus": "SAJ03", "kod_subjek": "UIT 1111", "nama_subjek": "TEKNOLOGI MAKLUMAT 1", "peranan_tugas": "PS", "hari_kuliah": "ISNIN", "masa_kuliah": "08:00 - 10:00"}]`
-    });
-
-    const teks = await panggilGemini(apiKey, parts, true);
-    drafAgihanAi = JSON.parse(teks);
-    const kotak = document.getElementById('kotak-draf-agihan-ai');
-    kotak.classList.remove('hidden');
-    kotak.innerHTML = `
-      <div class="flex justify-between items-center">
-        <p class="text-xs font-extrabold text-purple-950">✨ ${drafAgihanAi.length} Padanan Agihan Dikesan oleh AI:</p>
-        <button type="button" onclick="sahkanSemuaDrafAgihanAi()" class="bg-emerald-600 text-white text-xs font-extrabold px-4 py-1.5 rounded-lg">✓ Sahkan &amp; Simpan Semua</button>
-      </div>
-      <div class="text-xs space-y-1">
-        ${drafAgihanAi.map(d => `<div class="bg-white border rounded p-2">${d.nama_dikesan} → <strong>${d.kod_subjek}</strong> • Kelas <strong>${d.kod_kursus}</strong> (Sem ${d.semester} • ${d.hari_kuliah})</div>`).join('')}
-      </div>`;
-  } catch (e) {
-    alert('Ralat membaca jadual dengan AI: ' + e.message);
-  } finally {
-    lbl.classList.remove('opacity-60');
-  }
-}
-
-async function sahkanSemuaDrafAgihanAi() {
-  for (const d of drafAgihanAi) {
-    if (!d.pegawai_id || !semuaPegawai.some(p => p.id === d.pegawai_id)) continue;
-    await db.from('agihan_pengajar').upsert([{
-      pegawai_id: d.pegawai_id, nama_sesi: 'SESI SEMASA', semester: parseInt(d.semester) || 1,
-      kod_kursus: (d.kod_kursus || 'KELAS').toUpperCase(), kategori: 'UMUM_KBS',
-      kod_subjek: d.kod_subjek, nama_subjek: d.nama_subjek || d.kod_subjek,
-      peranan_tugas: d.peranan_tugas || 'PS', hari_kuliah: d.hari_kuliah || 'ISNIN',
-      masa_kuliah: d.masa_kuliah || '08:00 - 10:00',
-      tarikh_cadangan_json: janaCadanganTarikh6Elemen(d.hari_kuliah || 'ISNIN', d.kod_subjek), aktif: true
-    }], { onConflict: 'pegawai_id,nama_sesi,semester,kod_kursus,kod_subjek,peranan_tugas' });
-  }
-  document.getElementById('kotak-draf-agihan-ai').classList.add('hidden');
-  await muatPanelCpkk();
-}
-
-// ============================================================================
-// 10. PEMBANTU GEMINI API, PEMBACA PDF.JS & TANDATANGAN DIGITAL
-// ============================================================================
 async function ambilKunciGemini() {
   const { data } = await db.from('tetapan_ai').select('nilai').eq('kunci', 'gemini_api_key').maybeSingle();
   return data?.nilai?.trim() || '';
+}
+
+async function simpanKunciGeminiCpkk() {
+  const k = document.getElementById('cpkk-input-gemini').value.trim();
+  if (!k) return alert('Sila tampal kunci Gemini API.');
+  const { error } = await db.from('tetapan_ai').upsert([{ kunci: 'gemini_api_key', nilai: k, updated_at: new Date().toISOString() }], { onConflict: 'kunci' });
+  if (error) return alert('Gagal menyimpan kunci AI: ' + error.message);
+  document.getElementById('status-kunci-cpkk').innerText = `✓ Kunci AI aktif tersimpan (...${k.slice(-4)})`;
+  alert('✓ Kunci Gemini AI disimpan!');
 }
 
 async function panggilGemini(apiKey, parts, jsonMode = false) {
@@ -1642,12 +1846,8 @@ async function panggilGemini(apiKey, parts, jsonMode = false) {
   let ralat = '';
   for (const m of modelList) {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: jsonMode ? { responseMimeType: 'application/json', temperature: 0.15 } : { temperature: 0.2 }
-      })
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts }], generationConfig: jsonMode ? { responseMimeType: 'application/json', temperature: 0.15 } : { temperature: 0.2 } })
     });
     const d = await res.json();
     if (res.ok && d.candidates?.[0]?.content?.parts?.[0]?.text) return d.candidates[0].content.parts[0].text;
@@ -1661,26 +1861,19 @@ async function failKePartsImej(files, halMula = 1, halAkhir = 3) {
   for (const f of files) {
     if (f.type === 'application/pdf' || f.name?.toLowerCase().endsWith('.pdf')) {
       if (!window.pdfjsLib) {
-        await new Promise((res, rej) => {
-          const s = document.createElement('script');
-          s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-          s.onload = res; s.onerror = rej; document.head.appendChild(s);
-        });
+        await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
         window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
       }
       const pdf = await window.pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
-      const m = Math.max(1, halMula);
-      const a = Math.min(pdf.numPages, Math.min(halAkhir, m + 4));
+      const m = Math.max(1, halMula), a = Math.min(pdf.numPages, Math.min(halAkhir, m + 4));
       for (let p = m; p <= a; p++) {
-        const pg = await pdf.getPage(p);
-        const vp = pg.getViewport({ scale: 1.5 });
+        const pg = await pdf.getPage(p), vp = pg.getViewport({ scale: 1.5 });
         const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
         await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
         parts.push({ inlineData: { mimeType: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.8).split(',')[1] } });
       }
     } else {
-      const bmp = await createImageBitmap(f);
-      const sk = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+      const bmp = await createImageBitmap(f), sk = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
       const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sk); c.height = Math.round(bmp.height * sk);
       c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
       parts.push({ inlineData: { mimeType: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.82).split(',')[1] } });
@@ -1689,57 +1882,10 @@ async function failKePartsImej(files, halMula = 1, halAkhir = 3) {
   return parts;
 }
 
-function bukaModalTandatangan() {
-  if (profilPegawai?.url_tandatangan) {
-    document.getElementById('imej-tt-sedia').src = profilPegawai.url_tandatangan;
-    document.getElementById('pratonton-tt-sedia').classList.remove('hidden');
-  }
-  document.getElementById('modal-tandatangan-pengajar').classList.remove('hidden');
-}
-
-function sediaKanvasTandatangan() {
-  const c = document.getElementById('kanvas-tt-pengajar');
-  if (!c) return;
-  const ctx = c.getContext('2d');
-  let lukis = false;
-  const pos = (e) => {
-    const r = c.getBoundingClientRect();
-    const x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
-    const y = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
-    return { x: x * (c.width / r.width), y: y * (c.height / r.height) };
-  };
-  const mula = (e) => { e.preventDefault(); lukis = true; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.strokeStyle = '#0f172a'; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
-  const gerak = (e) => { if (!lukis) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
-  const tamat = () => { lukis = false; };
-  c.addEventListener('mousedown', mula); c.addEventListener('mousemove', gerak); window.addEventListener('mouseup', tamat);
-  c.addEventListener('touchstart', mula, { passive: false }); c.addEventListener('touchmove', gerak, { passive: false }); window.addEventListener('touchend', tamat);
-}
-
-function bersihKanvasTt() {
-  const c = document.getElementById('kanvas-tt-pengajar');
-  c.getContext('2d').clearRect(0, 0, c.width, c.height);
-}
-
-async function simpanTandatanganPengajar() {
-  const c = document.getElementById('kanvas-tt-pengajar');
-  const dataUrl = c.toDataURL('image/png');
-  const { error } = await db.from('pegawai').update({ url_tandatangan: dataUrl }).eq('id', profilPegawai.id);
-  if (error) return alert('Gagal menyimpan tandatangan: ' + error.message);
-  profilPegawai.url_tandatangan = dataUrl;
-  tutupModal('modal-tandatangan-pengajar');
-  alert('✓ Tandatangan digital anda berjaya disimpan!');
-}
-
 async function muatNaikRajahBank(fail) {
-  const bmp = await createImageBitmap(fail);
-  const sk = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * sk);
-  c.height = Math.round(bmp.height * sk);
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  const bmp = await createImageBitmap(fail), sk = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sk); c.height = Math.round(bmp.height * sk);
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(bmp, 0, 0, c.width, c.height);
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.78));
   const laluan = `rajah_soalan/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
   const { error } = await db.storage.from('evidens-sas').upload(laluan, blob, { contentType: 'image/jpeg' });
@@ -1747,13 +1893,4 @@ async function muatNaikRajahBank(fail) {
   return db.storage.from('evidens-sas').getPublicUrl(laluan).data.publicUrl;
 }
 
-async function simpanKunciGeminiCpkk() {
-  const k = document.getElementById('cpkk-input-gemini').value.trim();
-  if (!k) return alert('Sila tampal kunci Gemini API.');
-  const { error } = await db.from('tetapan_ai').upsert([{ kunci: 'gemini_api_key', nilai: k, updated_at: new Date().toISOString() }], { onConflict: 'kunci' });
-  if (error) return alert('Gagal menyimpan kunci AI: ' + error.message);
-  document.getElementById('status-kunci-cpkk').innerText = `✓ Kunci AI aktif tersimpan (...${k.slice(-4)})`;
-  alert('✓ Kunci Gemini AI berjaya disimpan!');
-}
-
-mulakanStudioPengajar();
+mulakanPortalPengajar();
