@@ -1086,20 +1086,25 @@
         document.getElementById('nama-pegawai-dash').innerText = peg.nama_penuh;
 
         const petaDeskripsi = {
-          'CPKK': 'Pentadbir Kualiti (CPKK) — Upload Soalan Word, Senarai Pelajar Sem 6 (DB Elaun) & Pengurusan Pengajar',
-          'PS': 'Pengajar Subjek (PS) — Muat Naik Soalan Word (.docx), Buka PIN & Semakan Markah Pelajar Semester 6',
-          'PP': 'Pegawai Penilai (PP) — Muat Naik Soalan Word (.docx), Buka PIN & Semakan Markah Pelajar',
-          'PVS': 'Pegawai Verifikasi Subjek (PVS) — Semakan & Pengesahan Keputusan Pelajar',
+          'CPKK': 'Pentadbir Kualiti (CPKK) — Kawalan Akses Pengajar (PS/PP), Kunci AI, Reset Pelajar & Pemantauan Keputusan',
+          'PS': 'Pengajar Subjek (PS) — Muat Naik Soalan Word (.docx/.doc), Buka PIN & Semakan Markah Pelajar Semester 6',
+          'PP': 'Pegawai Penilai (PP) — Muat Naik Soalan Word (.docx/.doc), Buka PIN & Semakan Markah Pelajar',
+          'PVS': 'Pegawai Verifikasi Subjek (PVS) — Verifikasi Kedua Keputusan Penilaian Subjek Umum',
           'PPD': 'Pegawai Pengesah Dalaman (PPD) — Pengesahan Kedua Keputusan Penilaian',
           'PPL': 'Pegawai Pengesah Luaran (PPL JPK) — Mod Verifikasi'
         };
         document.getElementById('deskripsi-peranan').innerText = petaDeskripsi[peg.jawatan] || '';
 
-        const bolehUploadSem6 = ['CPKK', 'PS', 'PP'].includes(peg.jawatan);
-        const bolehLihatSem6 = ['CPKK', 'PS', 'PP', 'PVS', 'PPD'].includes(peg.jawatan);
+        // Hanya Pengajar Subjek (PS / PP) memaparkan menu Upload Soalan Word
+        const bolehUploadSem6 = ['PS', 'PP'].includes(peg.jawatan);
+        const bolehLihatSem6 = ['PS', 'PP', 'PVS', 'PPD', 'CPKK'].includes(peg.jawatan);
 
         if (bolehUploadSem6) document.getElementById('tab-btn-upload').classList.remove('hidden');
-        if (bolehLihatSem6) document.getElementById('tab-btn-sem6').classList.remove('hidden');
+        if (bolehLihatSem6) {
+          const btnSem6 = document.getElementById('tab-btn-sem6');
+          btnSem6.classList.remove('hidden');
+          if (!bolehUploadSem6) btnSem6.innerText = '🎓 Pelajar Sem 6 & Markah';
+        }
 
         if (peg.jawatan === 'CPKK') {
           document.getElementById('tab-btn-kertas').classList.remove('hidden');
@@ -1107,14 +1112,15 @@
           document.getElementById('tab-btn-pelajar').classList.remove('hidden');
           document.getElementById('tab-btn-aikey').classList.remove('hidden');
         }
-        if (['PS', 'PP', 'PVS', 'PPD', 'CPKK'].includes(peg.jawatan)) {
+        if (['PS', 'PP', 'PVS', 'PPD'].includes(peg.jawatan)) {
           document.getElementById('tab-btn-tt').classList.remove('hidden');
         }
 
         document.getElementById('skrin-pegawai').classList.remove('hidden');
-        resetBorangUploadKertas();
+        if (bolehUploadSem6) resetBorangUploadKertas();
 
         if (bolehUploadSem6) tukarTabPegawai('upload');
+        else if (peg.jawatan === 'CPKK') tukarTabPegawai('akses');
         else if (bolehLihatSem6) tukarTabPegawai('sem6');
         else tukarTabPegawai('calon');
       } else {
@@ -2467,7 +2473,7 @@ ${teksDokumen ? 'KANDUNGAN DOKUMEN WORD:\n' + teksDokumen : ''}`;
       const selKertas = document.getElementById('sem6-pilih-kertas');
       const nilaiLama = selKertas.value;
       if (!kertasSem6.length) {
-        selKertas.innerHTML = `<option value="">-- Tiada kertas Semester 6 dibuat lagi --</option>`;
+        selKertas.innerHTML = `<option value="">-- Belum ada kertas Semester 6 dimuat naik oleh Pengajar Subjek (PS/PP) --</option>`;
       } else {
         selKertas.innerHTML = kertasSem6.map(k =>
           `<option value="${k.id}" ${k.id === nilaiLama ? 'selected' : ''}>${escHtml(k.kod_unit)} — ${escHtml(k.nama_unit)} (PIN: ${escHtml(k.pin_sesi || '-')})</option>`
@@ -2640,8 +2646,8 @@ ${teksDokumen ? 'KANDUNGAN DOKUMEN WORD:\n' + teksDokumen : ''}`;
             <td class="px-4 py-3">${integriti}</td>
             <td class="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
               <button type="button" onclick="bukaSkripSemakan('${r.id}', 'sem6')"
-                class="${tunggu ? 'bg-purple-700 hover:bg-purple-800' : 'bg-blue-700 hover:bg-blue-800'} text-white font-bold px-3 py-1.5 rounded-lg transition">
-                🔍 ${tunggu ? 'Semak Soalan Pendek' : 'Lihat / Edit Markah'}
+                class="${['PS','PP'].includes(profilPegawai.jawatan) ? (tunggu ? 'bg-purple-700 hover:bg-purple-800' : 'bg-blue-700 hover:bg-blue-800') : 'bg-slate-600 hover:bg-slate-700'} text-white font-bold px-3 py-1.5 rounded-lg transition">
+                ${['PS','PP'].includes(profilPegawai.jawatan) ? ('🔍 ' + (tunggu ? 'Semak Soalan Pendek' : 'Semak / Edit Markah')) : (['PVS','PPD'].includes(profilPegawai.jawatan) ? '✅ Verifikasi Skrip' : '👁️ Lihat Skrip')}
               </button>
               <a href="cetak.html?id=${r.id}" target="_blank" class="inline-block bg-slate-800 hover:bg-slate-900 text-white font-semibold px-2.5 py-1.5 rounded-lg">
                 PDF
@@ -2714,8 +2720,23 @@ ${teksDokumen ? 'KANDUNGAN DOKUMEN WORD:\n' + teksDokumen : ''}`;
       document.getElementById('semak-info-calon').innerText = `${rekod.no_kp} • Kursus: ${rekod.kod_kursus || '-'} • Semester ${rekod.kertas_penilaian?.semester || 6}`;
       document.getElementById('input-ulasan-modal').value = rekod.ulasan_pp || 'DISEMAK & DISAHKAN';
 
+      const ialahPengajarSubjek = ['PS', 'PP'].includes(profilPegawai.jawatan);
+      const ialahVerifikasi = ['PVS', 'PPD'].includes(profilPegawai.jawatan) && rekod.status === 'DISAHKAN_PP';
       const adaPendek = jawapanSedangDisemak.some(j => (j.soalan?.jenis_soalan || 'MCQ') !== 'MCQ');
-      document.getElementById('btn-ai-semak-semua').classList.toggle('hidden', !adaPendek);
+
+      document.getElementById('btn-ai-semak-semua').classList.toggle('hidden', !(ialahPengajarSubjek && adaPendek));
+      document.getElementById('input-ulasan-modal').disabled = !ialahPengajarSubjek;
+
+      const btnSah = document.getElementById('btn-sahkan-modal');
+      if (ialahPengajarSubjek) {
+        btnSah.classList.remove('hidden');
+        btnSah.innerText = '💾 Simpan Markah & Sahkan Keputusan ✓';
+      } else if (ialahVerifikasi) {
+        btnSah.classList.remove('hidden');
+        btnSah.innerText = `✅ Sahkan Verifikasi ${profilPegawai.jawatan} ✓`;
+      } else {
+        btnSah.classList.add('hidden');
+      }
 
       lukisButiranSkripSemakan();
     }
@@ -2764,14 +2785,16 @@ ${teksDokumen ? 'KANDUNGAN DOKUMEN WORD:\n' + teksDokumen : ''}`;
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Markah Diberi (0 – ${mPenuh})</label>
                 <input type="number" id="input_markah_${j.id}" min="0" max="${mPenuh}" step="0.5" value="${nilaiMarkah}"
+                  ${['PS','PP'].includes(profilPegawai.jawatan) ? '' : 'disabled'}
                   oninput="kiraMarkahLiveSemakan()"
-                  class="w-full border-2 border-emerald-400 bg-emerald-50/50 rounded-xl px-3 py-2 text-sm font-extrabold">
+                  class="w-full border-2 border-emerald-400 bg-emerald-50/50 rounded-xl px-3 py-2 text-sm font-extrabold disabled:opacity-70">
               </div>
               <div class="sm:col-span-2">
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Catatan Semakan Soalan Ini (Pilihan)</label>
                 <input type="text" id="input_ulasan_jaw_${j.id}" value="${escHtml(j.ulasan_ps || j.ai_ulasan || '')}"
+                  ${['PS','PP'].includes(profilPegawai.jawatan) ? '' : 'disabled'}
                   placeholder="Catatan ringkas untuk jawapan ini..."
-                  class="w-full border rounded-xl px-3 py-2 text-xs">
+                  class="w-full border rounded-xl px-3 py-2 text-xs disabled:bg-slate-100">
               </div>
             </div>
           </div>`;
@@ -2988,9 +3011,11 @@ Pulangkan JSON Array sahaja dengan struktur:
             </div>`;
         }
 
-        const butangSemak = ['PS', 'PP', 'PVS', 'PPD', 'CPKK'].includes(profilPegawai.jawatan)
+        const butangSemak = ['PS', 'PP'].includes(profilPegawai.jawatan)
           ? `<button type="button" onclick="bukaSkripSemakan('${r.id}', 'calon')" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">🔍 Semak</button>`
-          : '';
+          : (['PVS', 'PPD'].includes(profilPegawai.jawatan) && r.status === 'DISAHKAN_PP'
+              ? `<button type="button" onclick="bukaSkripSemakan('${r.id}', 'calon')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">✅ Sahkan</button>`
+              : `<button type="button" onclick="bukaSkripSemakan('${r.id}', 'calon')" class="bg-slate-600 hover:bg-slate-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">👁️ Lihat</button>`);
         const butangPadam = profilPegawai.jawatan === 'CPKK'
           ? `<button type="button" onclick="padamRekod('${r.id}')" class="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg">Padam</button>`
           : '';
